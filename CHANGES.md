@@ -9,3 +9,5 @@
   then launches Tela Studio.
 - Extended `.gitignore` for downloaded engine/Python/runtime files.
 - Upstream code, license, and documentation are otherwise unchanged.
+- Installer now reuses an already-downloaded tela engine found in common
+  locations (e.g. `D:\AI\tela-windows-x86_64`) instead of re-downloading.

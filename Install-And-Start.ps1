@@ -126,13 +126,69 @@ function Get-CudaBuild {
     return "cu128"
 }
 
+
+function Copy-EngineFrom([string]$EngineRoot) {
+    # Reuse an already-downloaded tela engine: copy bin/assets/presets etc.
+    # into this folder so no download is needed. Never overwrites Studio files.
+    if (-not $EngineRoot) { return $false }
+    if (-not (Test-Path -LiteralPath (Join-Path $EngineRoot "bin\tela.exe") -PathType Leaf)) { return $false }
+    $protected = @("studio", "run_tela.py", "Install-And-Start.ps1", "tela_launcher_config.json", "studio_config.json")
+    foreach ($item in (Get-ChildItem -LiteralPath $EngineRoot -Force)) {
+        if ($protected -contains $item.Name) { continue }
+        Copy-Item -LiteralPath $item.FullName -Destination $RootDir -Recurse -Force
+    }
+    return (Test-Path -LiteralPath (Join-Path $RootDir "bin\tela.exe") -PathType Leaf)
+}
+
+function Find-ExistingEngine {
+    # Look for a tela engine the user already downloaded, e.g.
+    # D:\AI\tela-windows-x86_64\bin\tela.exe, before downloading anything.
+    $candidates = New-Object System.Collections.Generic.List[string]
+    $parent = Split-Path -Parent $RootDir
+    if ($parent -and (Test-Path -LiteralPath $parent -PathType Container)) {
+        foreach ($d in (Get-ChildItem -LiteralPath $parent -Directory -ErrorAction SilentlyContinue)) {
+            if ($d.Name -match "(?i)tela") { $candidates.Add($d.FullName) }
+        }
+    }
+    foreach ($drive in @("C", "D", "E", "F", "G")) {
+        foreach ($rel in @(
+            "AI\tela-windows-x86_64",
+            "AIGC\tela-windows-x86_64",
+            "tela-windows-x86_64",
+            "AI\tela",
+            "tela"
+        )) { $candidates.Add("${drive}:\$rel") }
+    }
+    $seen = @{}
+    foreach ($cand in $candidates) {
+        if (-not $cand) { continue }
+        $key = $cand.ToLower()
+        if ($seen.ContainsKey($key)) { continue }
+        $seen[$key] = $true
+        if ((Resolve-Path -LiteralPath $cand -ErrorAction SilentlyContinue) -and
+            ($cand.ToLower() -ne $RootDir.ToLower()) -and
+            (Test-Path -LiteralPath (Join-Path $cand "bin\tela.exe") -PathType Leaf)) {
+            return $cand
+        }
+    }
+    return ""
+}
+
 function Install-Engine {
     $exe = Join-Path $RootDir "bin\tela.exe"
     if (Test-Path -LiteralPath $exe -PathType Leaf) { return $true }
 
+    $existing = Find-ExistingEngine
+    if ($existing) {
+        Write-Step "找到你已经下载好的 tela 引擎：$existing"
+        Write-Host "直接复用，不再重新下载。"
+        if (Copy-EngineFrom $existing) { return $true }
+        Write-Host "复用失败，改走下载。" -ForegroundColor Yellow
+    }
+
     $cuda = Get-CudaBuild
     $zipName = "tela-windows-x86_64-$cuda.zip"
-    Write-Step "第一次运行：正在准备 tela 引擎 $EngineVersion（$cuda）..."
+    Write-Step "没找到现成的 tela 引擎，正在下载 $EngineVersion（$cuda）..."
 
     $zipPath = Join-Path $RootDir $zipName
     if (-not (Test-Path -LiteralPath $zipPath -PathType Leaf)) {
