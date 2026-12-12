@@ -8148,6 +8148,7 @@ class SettingsReq(BaseModel):
 
 class UpdatePrepareReq(BaseModel):
     mirror: str | None = None
+    allow_upstream: bool = False
 
 
 class UpdateRollbackReq(BaseModel):
@@ -9596,10 +9597,10 @@ def api_update_status() -> dict[str, Any]:
 
 
 @app.get("/api/update/check")
-def api_update_check(force: bool = False) -> dict[str, Any]:
+def api_update_check(force: bool = False, upstream: bool = False) -> dict[str, Any]:
     cfg = load_config()
     mirror = str(cfg.get("update_mirror") or "")
-    if not force:
+    if not force and not upstream:
         cached = load_cached_check(ROOT_DIR)
         if cached and cached.get("ok") and cached.get("current_version") == STUDIO_VERSION:
             return _enrich_update_check_response(cached, cfg)
@@ -9609,14 +9610,15 @@ def api_update_check(force: bool = False) -> dict[str, Any]:
         default_best_tela=BEST_TELA_VERSION,
         mirror=mirror,
         timeout=8.0,
+        allow_upstream=upstream,
     )
-    if res.get("ok"):
+    if res.get("ok") and not upstream:
         save_cached_check(ROOT_DIR, res)
     return _enrich_update_check_response(res, cfg)
 
 
-def _worker_prepare_studio_update(mirror_override: str | None) -> dict[str, Any]:
-    if is_git_repo(ROOT_DIR):
+def _worker_prepare_studio_update(mirror_override: str | None, allow_upstream: bool = False) -> dict[str, Any]:
+    if is_git_repo(ROOT_DIR) and not allow_upstream:
         raise RuntimeError("检测到当前目录为 Git 仓库，请使用 git pull 更新，避免覆盖本地代码库。")
 
     cfg = load_config()
@@ -9630,6 +9632,7 @@ def _worker_prepare_studio_update(mirror_override: str | None) -> dict[str, Any]
         default_best_tela=BEST_TELA_VERSION,
         mirror=mirror,
         timeout=12.0,
+        allow_upstream=allow_upstream,
     )
     if not info.get("ok"):
         raise RuntimeError(info.get("error") or "暂时无法连接 GitHub 获取更新信息。")
@@ -9695,7 +9698,8 @@ def _worker_prepare_studio_update(mirror_override: str | None) -> dict[str, Any]
 def api_update_prepare(req: UpdatePrepareReq | None = None) -> dict[str, Any]:
     if TASKS.running or QUEUE_CTRL.is_any_busy():
         raise HTTPException(status_code=409, detail="当前有任务正在运行，请等待完成后再更新。")
-    if is_git_repo(ROOT_DIR):
+    allow_upstream = bool(req.allow_upstream) if req is not None else False
+    if is_git_repo(ROOT_DIR) and not allow_upstream:
         raise HTTPException(
             status_code=400,
             detail="检测到当前目录为 Git 仓库，请使用 git pull 更新，避免覆盖本地代码库。",
@@ -9711,6 +9715,7 @@ def api_update_prepare(req: UpdatePrepareReq | None = None) -> dict[str, Any]:
         "下载并校验 Tela Studio 新版本",
         _worker_prepare_studio_update,
         mirror_override,
+        allow_upstream,
     )
     return {"ok": True}
 

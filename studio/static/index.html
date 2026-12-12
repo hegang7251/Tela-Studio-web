@@ -4033,6 +4033,13 @@
           <a class="btn btn-sm" id="updReleaseLink" href="https://github.com/panxxpan/Tela-H3-Studio/releases" target="_blank" rel="noopener">前往 GitHub Releases ↗</a>
         </div>
         <div class="sub" style="line-height:1.45;">安全机制：下载后强制校验 SHA-256 与文件路径白名单，并自动备份旧版，绝不触碰 studio_config.json、bin/、presets/ 与 outputs/。</div>
+        <div style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--soft);display:flex;flex-direction:column;gap:7px;">
+          <div style="font-size:12.5px;line-height:1.55;color:var(--ink-2);"><strong>定制版更新（推荐）</strong>：双击「一键安装并启动.bat」，自动从你的 GitHub 仓库拉取，保留全部定制功能。<br><strong>原版更新（慎用）</strong>：更新到原作者 panxxpan 的官方版本，会覆盖模型全目录扫描、舞台模型栏、硬件推荐等定制功能，更新后需重新拉取定制版才能恢复。</div>
+          <div style="display:flex;gap:7px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm" onclick="checkStudioUpdate(true, { upstream: true })">检查原版更新</button>
+            <button type="button" class="btn btn-sm" onclick="startStudioUpdate(true)">原版一键更新（覆盖定制功能）</button>
+          </div>
+        </div>
       </div>
 
       <div class="upd-card" id="updTelaCard">
@@ -12412,7 +12419,7 @@ async function checkStudioUpdate(force = false, opts = {}) {
   if (btn) btn.disabled = true;
   if (document.getElementById('updateModal')?.classList.contains('open')) renderUpdateModal();
   try {
-    const res = await apiJson(`/api/update/check?force=${force ? '1' : '0'}`);
+    const res = await apiJson(`/api/update/check?force=${force ? '1' : '0'}${opts.upstream ? '&upstream=1' : ''}`);
     updateInfo = res;
     renderTopUpdatePill();
     if (document.getElementById('updateModal')?.classList.contains('open')) renderUpdateModal();
@@ -12430,9 +12437,10 @@ async function checkStudioUpdate(force = false, opts = {}) {
   }
 }
 
-async function startStudioUpdate() {
+async function startStudioUpdate(upstream = false) {
+  if (upstream && !confirm('确定要更新到原作者官方版本吗？\n\n这会覆盖定制功能（模型全目录扫描、舞台模型栏、硬件推荐、自动更新脚本等），更新后界面回到原版。配置、模型和作品不受影响，旧版会自动备份可回滚。')) return;
   try {
-    await apiJson('/api/update/prepare', { method: 'POST', body: JSON.stringify({}) });
+    await apiJson('/api/update/prepare', { method: 'POST', body: JSON.stringify({ allow_upstream: !!upstream }) });
     closeModal('updateModal');
     startTaskWatch();
     toast('开始下载并校验新版本，请勿关闭窗口...');

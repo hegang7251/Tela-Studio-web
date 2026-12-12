@@ -29,3 +29,7 @@
   before starting (git pull; ZIP-extracted copies are converted in place,
   engine/config/outputs untouched). In-UI upstream update is disabled for
   this custom build so panxxpan releases cannot overwrite customizations.
+- Launcher repairs an empty/missing bin/ by downloading the official tela
+  engine (direct + mirror fallbacks). Update dialog now offers both
+  custom-build update (via launcher, recommended) and an explicit upstream
+  (panxxpan) update option with a warning that it overwrites customizations.

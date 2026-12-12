@@ -229,6 +229,9 @@ function Find-ExistingEngine {
 function Install-Engine {
     $exe = Join-Path $RootDir "bin\tela.exe"
     if (Test-Path -LiteralPath $exe -PathType Leaf) { return $true }
+    if (Test-Path -LiteralPath (Join-Path $RootDir "bin") -PathType Container) {
+        Write-Host "检测到 bin 文件夹为空/引擎缺失，正在自动修复（下载官方 tela 引擎）..." -ForegroundColor Yellow
+    }
 
     $existing = Find-ExistingEngine
     if ($existing) {
@@ -246,12 +249,22 @@ function Install-Engine {
     if (-not (Test-Path -LiteralPath $zipPath -PathType Leaf)) {
         $zipPath = Join-Path $env:TEMP $zipName
         $url = "https://github.com/sfumato-ai/tela/releases/download/$EngineVersion/$zipName"
-        Write-Host "下载：$url"
-        try {
-            Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $zipPath -TimeoutSec 1800
-        } catch {
-            Write-Host "引擎下载失败：$($_.Exception.Message)" -ForegroundColor Red
-            Write-Host "可以手动下载 $zipName 放到本文件夹后重新双击启动脚本。" -ForegroundColor Yellow
+        $downloaded = $false
+        foreach ($tryUrl in @($url, "https://ghfast.top/$url", "https://gh-proxy.com/$url")) {
+            Write-Host "下载：$tryUrl"
+            try {
+                Invoke-WebRequest -UseBasicParsing -Uri $tryUrl -OutFile $zipPath -TimeoutSec 1800
+                if ((Test-Path -LiteralPath $zipPath) -and ((Get-Item -LiteralPath $zipPath).Length -gt 1MB)) {
+                    $downloaded = $true
+                    break
+                }
+            } catch {
+                Write-Host "这个下载源失败，换下一个..." -ForegroundColor Yellow
+            }
+        }
+        if (-not $downloaded) {
+            Write-Host "引擎下载失败（直连和镜像都失败）。" -ForegroundColor Red
+            Write-Host "可以手动下载 $zipName 放到本文件夹后重新双击启动脚本：$url" -ForegroundColor Yellow
             return $false
         }
     }
