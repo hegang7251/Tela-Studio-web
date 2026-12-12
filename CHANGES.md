@@ -33,3 +33,7 @@
   engine (direct + mirror fallbacks). Update dialog now offers both
   custom-build update (via launcher, recommended) and an explicit upstream
   (panxxpan) update option with a warning that it overwrites customizations.
+- Fix GBK console crash: switch Windows console to UTF-8 (65001) in app
+  startup and launcher so tela.exe Unicode loading bar no longer throws
+  "No mapping for the Unicode character exists in the target multi-byte
+  code page" during renders.

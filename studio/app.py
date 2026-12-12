@@ -112,6 +112,19 @@ def _configure_utf8_stdio() -> None:
     """Forces UTF-8 stdio/env on Chinese Windows (GBK/CP936) so console logs never crash."""
     os.environ["PYTHONUTF8"] = "1"
     os.environ["PYTHONIOENCODING"] = "utf-8"
+    if os.name == "nt":
+        # tela.exe prints Unicode block chars (░▒▓█) for its loading bar;
+        # under the GBK (CP936) console code page that throws
+        # "No mapping for the Unicode character exists in the target
+        # multi-byte code page" and kills the render. Switch the shared
+        # console to UTF-8 (65001) so child processes inherit it.
+        try:
+            import ctypes
+
+            ctypes.windll.kernel32.SetConsoleOutputCP(65001)
+            ctypes.windll.kernel32.SetConsoleCP(65001)
+        except Exception:
+            pass
     for stream in (sys.stdout, sys.stderr):
         try:
             if hasattr(stream, "reconfigure"):
