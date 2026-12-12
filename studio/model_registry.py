@@ -1229,6 +1229,123 @@ def _iter_category_safetensors(cat_dir: Path) -> list[Path]:
     return [t[2] for t in found]
 
 
+# ComfyUI keeps models in many category folders, and older / third-party
+# layouts use different names for the same thing (unet == diffusion_models,
+# clip == text_encoders, checkpoints holds full 文生图/视频 checkpoints, ...).
+# Scan every alias folder recursively so a complete ComfyUI models tree is
+# fully discovered instead of only the canonical tela folder names.
+CATEGORY_ALIASES: dict[str, tuple[str, ...]] = {
+    "diffusion_models": ("diffusion_models", "unet", "checkpoints", "diffusers"),
+    "text_encoders": ("text_encoders", "clip"),
+    "vae": ("vae", "vae_approx"),
+    "loras": ("loras",),
+    "upscale_models": ("upscale_models",),
+    "refmods": ("refmods",),
+}
+
+_YAML_KEY_TO_CATEGORY = {
+    "diffusion_models": "diffusion_models",
+    "unet": "diffusion_models",
+    "checkpoints": "diffusion_models",
+    "diffusers": "diffusion_models",
+    "text_encoders": "text_encoders",
+    "clip": "text_encoders",
+    "vae": "vae",
+    "vae_approx": "vae",
+    "loras": "loras",
+    "upscale_models": "upscale_models",
+}
+
+
+def _extra_yaml_category_dirs(root: Path) -> dict[str, list[Path]]:
+    """Parse ComfyUI extra_model_paths.yaml (next to the ComfyUI folder or the
+    models folder) so shared/external model libraries are scanned too.
+    Minimal subset parser: top-level sections with base_path + category keys,
+    values may be one path per line (ComfyUI allows multi-line values)."""
+    out: dict[str, list[Path]] = {}
+    yaml_files = [root.parent / "extra_model_paths.yaml", root / "extra_model_paths.yaml"]
+    for yf in yaml_files:
+        if not yf.is_file():
+            continue
+        try:
+            lines = yf.read_text(encoding="utf-8", errors="ignore").splitlines()
+        except OSError:
+            continue
+        base_path: Path | None = None
+        cur_cat: str | None = None
+        for raw in lines:
+            if not raw.strip() or raw.lstrip().startswith("#"):
+                continue
+            indent = len(raw) - len(raw.lstrip())
+            text = raw.strip()
+            if indent == 0 and text.endswith(":"):
+                base_path = None
+                cur_cat = None
+                continue
+            if ":" in text and not text.startswith(("/", "\\")) and ":\\" not in text[:4]:
+                key, _, val = text.partition(":")
+                key = key.strip().lower()
+                val = val.strip().strip('"').strip("'")
+                if key == "base_path":
+                    base_path = Path(val) if val else None
+                    cur_cat = None
+                    continue
+                if key in _YAML_KEY_TO_CATEGORY:
+                    cur_cat = _YAML_KEY_TO_CATEGORY[key]
+                    if val:
+                        _add_yaml_dir(out, cur_cat, val, base_path)
+                    continue
+                cur_cat = None
+                continue
+            # continuation line: extra path for the current category key
+            if cur_cat:
+                _add_yaml_dir(out, cur_cat, text.strip('"').strip("'"), base_path)
+    return out
+
+
+def _add_yaml_dir(out: dict[str, list[Path]], category: str, val: str, base_path: Path | None) -> None:
+    if not val:
+        return
+    d = Path(val)
+    if not d.is_absolute() and base_path is not None:
+        d = base_path / d
+    if d.is_dir():
+        out.setdefault(category, []).append(d)
+
+
+def collect_category_files(root: Path, category: str) -> list[Path]:
+    """All .safetensors for a category under a models root: every alias
+    folder recursively, extra_model_paths.yaml folders, and files dropped
+    directly in the models root. Deduped, canonical folder first."""
+    seen: set[str] = set()
+    files: list[Path] = []
+
+    def _push(paths: list[Path]) -> None:
+        for fp in paths:
+            k = os.path.normcase(str(fp))
+            if k not in seen:
+                seen.add(k)
+                files.append(fp)
+
+    for alias in CATEGORY_ALIASES.get(category, (category,)):
+        _push(_iter_category_safetensors(root / alias))
+    for extra_dir in _extra_yaml_category_dirs(root).get(category, []):
+        _push(_iter_category_safetensors(extra_dir))
+    if root.is_dir():
+        _push(sorted(root.glob("*.safetensors")))
+    return files
+
+
+def _rel_display(p: Path, cat_dir: Path) -> str:
+    """Relative display name when p lives under cat_dir, else bare filename
+    (alias-folder / root-level files are passed to tela by absolute path)."""
+    try:
+        rel = p.relative_to(cat_dir)
+    except ValueError:
+        return p.name
+    return p.name if rel.parent == Path(".") else str(rel).replace("\\", "/")
+
+
 def resolve_model_cli_spec(name_or_rel: str, records: list[dict[str, Any]]) -> str:
     """Returns bare filename for top-level models, or absolute path for nested subfolder models (avoiding hardlink copies)."""
     raw = (name_or_rel or "").strip()
@@ -1301,7 +1418,7 @@ def scan_models_directory(
     def _root_cat_files(root: Path, category: str) -> list[Path]:
         ck = (os.path.normcase(str(root)), category)
         if ck not in cat_files_cache:
-            cat_files_cache[ck] = _iter_category_safetensors(root / category)
+            cat_files_cache[ck] = collect_category_files(root, category)
         return cat_files_cache[ck]
 
     for item in MODEL_CATALOG:
@@ -1314,7 +1431,12 @@ def scan_models_directory(
         for root, is_fb in search_roots:
             for folder in cat_folders:
                 cat_dir = root / folder
-                direct_cands = [cat_dir / c for c in candidates if (cat_dir / c).is_file()]
+                direct_cands = [
+                    root / alias / c
+                    for alias in CATEGORY_ALIASES.get(folder, (folder,))
+                    for c in candidates
+                    if (root / alias / c).is_file()
+                ]
                 nested_cands = [p for p in _root_cat_files(root, folder) if p.name.lower() in cand_set and p not in direct_cands]
                 for p in direct_cands + nested_cands:
                     if item.get("role") == "upscaler":
@@ -1363,7 +1485,7 @@ def scan_models_directory(
             h = inspect_safetensors_header(p, gpu_cc=gpu_cc)
             if not h.get("is_h3_family", False):
                 continue
-            rel_name = p.name if p.parent == dit_dir else str(p.relative_to(dit_dir)).replace("\\", "/")
+            rel_name = _rel_display(p, dit_dir)
             if "viggle" in key_name or "remake" in key_name:
                 role = "remake_edit" if "edit" in key_name else "remake_swap"
             elif "ref2va" in key_name or "singularity" in key_name or "omniref" in key_name or "fasth3" in key_name:
@@ -1406,7 +1528,7 @@ def scan_models_directory(
     for root, is_fb in search_roots:
         lora_dir = root / "loras"
         for p in _root_cat_files(root, "loras"):
-            rel_name = str(p.relative_to(lora_dir)).replace("\\", "/")
+            rel_name = _rel_display(p, lora_dir)
             dedupe_key = rel_name.lower() if p.name.lower() == "diffusion_pytorch_model.safetensors" else p.name.lower()
             if dedupe_key in seen_loras or p.stat().st_size <= 1024 * 1024:
                 continue
@@ -1470,7 +1592,7 @@ def scan_models_directory(
             th = inspect_text_encoder_header(p, gpu_cc=gpu_cc, allow_ampere_nvfp4=ampere_nvfp4_ok)
             if th["valid"]:
                 seen_te.add(te_key)
-                rel_te = p.name if p.parent == te_dir else str(p.relative_to(te_dir)).replace("\\", "/")
+                rel_te = _rel_display(p, te_dir)
                 is_official = te_key in te_labels and te_key != "qwen3vl_32b_minimax_h3_nvfp4.safetensors"
                 result["available_text_encoders"].append({
                     "filename": rel_te,
@@ -1509,7 +1631,7 @@ def scan_models_directory(
             for p in cands:
                 if _read_safetensors_header(p)[0] is not None:
                     seen_vaes.add(fname)
-                    rel_vae = p.name if p.parent == vae_dir else str(p.relative_to(vae_dir)).replace("\\", "/")
+                    rel_vae = _rel_display(p, vae_dir)
                     result["available_image_vaes"].append({
                         "filename": rel_vae,
                         "abs_path": str(p),
@@ -1531,7 +1653,7 @@ def scan_models_directory(
                 uh = inspect_upscaler_header(p)
                 if not uh.get("is_upscaler"):
                     continue
-                rel_up = p.name if p.parent == cat_dir else str(p.relative_to(cat_dir)).replace("\\", "/")
+                rel_up = _rel_display(p, cat_dir)
                 rec = {
                     "filename": rel_up,
                     "abs_path": str(p),
@@ -1571,7 +1693,7 @@ def scan_models_directory(
                 continue
             if uv["valid"]:
                 seen_up_vaes.add(vkey)
-                rel_uv = p.name if p.parent == vae_dir else str(p.relative_to(vae_dir)).replace("\\", "/")
+                rel_uv = _rel_display(p, vae_dir)
                 result["available_upscaler_vaes"].append({
                     "filename": rel_uv,
                     "abs_path": str(p),
@@ -1585,7 +1707,7 @@ def scan_models_directory(
     for root, is_fb in search_roots:
         rm_dir = root / "refmods"
         for p in _root_cat_files(root, "refmods"):
-            rel_rm = p.name if p.parent == rm_dir else str(p.relative_to(rm_dir)).replace("\\", "/")
+            rel_rm = _rel_display(p, rm_dir)
             rel_stem = rel_rm[:-len(".safetensors")] if rel_rm.lower().endswith(".safetensors") else p.stem
             rm_key = rel_stem.lower()
             if rm_key in seen_refmods:

@@ -46,7 +46,7 @@ function Resolve-ModelsDir([string]$Path) {
 function Get-H3ModelScore([string]$ModelsDir) {
     if (-not $ModelsDir -or -not (Test-Path -LiteralPath $ModelsDir -PathType Container)) { return -1 }
     $score = 0
-    foreach ($sub in @("diffusion_models", "text_encoders", "vae", "loras")) {
+    foreach ($sub in @("diffusion_models", "unet", "checkpoints", "diffusers", "text_encoders", "clip", "vae", "vae_approx", "loras", "upscale_models")) {
         $dir = Join-Path $ModelsDir $sub
         if (Test-Path -LiteralPath $dir -PathType Container) {
             $score += 1

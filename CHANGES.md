@@ -11,3 +11,7 @@
 - Upstream code, license, and documentation are otherwise unchanged.
 - Installer now reuses an already-downloaded tela engine found in common
   locations (e.g. `D:\AI\tela-windows-x86_64`) instead of re-downloading.
+- Model scanning now covers the full ComfyUI models tree: alias folders
+  (`unet`, `checkpoints`, `diffusers` as diffusion models; `clip` as text
+  encoders; `vae_approx` as VAE), nested subfolders, files in the models
+  root, and external libraries declared in `extra_model_paths.yaml`.

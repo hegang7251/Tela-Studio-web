@@ -9226,7 +9226,7 @@ def api_pick_folder(request: Request) -> dict[str, str]:
 
 def _resolve_comfy_models_dir(raw_path: str) -> Path:
     p = Path(raw_path.strip().strip('"'))
-    if (p / "diffusion_models").is_dir() or (p / "vae").is_dir() or p.name.lower() == "models":
+    if any((p / d).is_dir() for d in ("diffusion_models", "unet", "checkpoints", "vae", "text_encoders", "clip", "loras")) or p.name.lower() == "models":
         return p
     if (p / "models").is_dir():
         return p / "models"
