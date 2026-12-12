@@ -15,3 +15,8 @@
   (`unet`, `checkpoints`, `diffusers` as diffusion models; `clip` as text
   encoders; `vae_approx` as VAE), nested subfolders, files in the models
   root, and external libraries declared in `extra_model_paths.yaml`.
+- Creation projects now only list the models each project needs (video:
+  FL2VA/Ref2VA; swap: Ref2VA/Viggle; image: H3-Image), with a hardware
+  detection hint and ★ recommendation by GPU/VRAM (Blackwell NVFP4,
+  >=20GB INT8, smaller cards INT4). Settings and Model Manager directory
+  fields are labelled as the same shared TELA_MODELS directory.

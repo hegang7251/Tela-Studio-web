@@ -1981,6 +1981,7 @@
             <div>
               <div class="lbl">主模型 DiT</div>
               <select id="pvCkpt" onchange="onVideoCkptChange()"></select>
+              <div class="sub" id="hwRecHint-pvCkpt" style="margin-top:4px;"></div>
             </div>
             <div>
               <div class="lbl">DiT 精度 &amp; 注意力精度</div>
@@ -2518,6 +2519,7 @@
             <div>
               <div class="lbl">主模型底座</div>
               <select id="psCkpt" onchange="onSwapCkptChange()"></select>
+              <div class="sub" id="hwRecHint-psCkpt" style="margin-top:4px;"></div>
             </div>
             <div id="psLoraWrap">
               <div class="lbl">加速 / 风格 LoRA + 强度</div>
@@ -2920,6 +2922,7 @@
             <div>
               <div class="lbl">生图主模型</div>
               <select id="piCkpt" onchange="updateImgEngineBadge();refreshCompatibilitySelects();schedulePreview()"></select>
+              <div class="sub" id="hwRecHint-piCkpt" style="margin-top:4px;"></div>
             </div>
             <div>
               <div class="lbl">2D 生图 VAE (--image-vae)</div>
@@ -3521,7 +3524,7 @@
       <!-- Models Directory Setup (ComfyUI Safe Reuse OR New Folder) -->
       <div style="border:1px solid var(--line);border-radius:11px;padding:12px 14px;background:var(--soft);display:flex;flex-direction:column;gap:8px;">
         <div class="lbl" style="margin:0;">
-          <span>模型存放目录 (TELA_MODELS)</span>
+          <span>模型存放目录 (TELA_MODELS)</span><span class="sub">与「设置」里的模型目录是同一个目录，改一处另一处同步</span>
           <span class="sub">只读扫描 ComfyUI 子目录内 MiniMax-H3 文件，不复制、不建硬链接、不改原目录结构</span>
         </div>
         <div style="display:flex;gap:7px;">
@@ -3672,7 +3675,7 @@
     <div class="modal-b">
       <div class="cfg-pane" id="cfgPane-models">
       <div>
-        <div class="lbl">模型目录 (TELA_MODELS)</div>
+        <div class="lbl">模型目录 (TELA_MODELS)<span class="sub">与「模型管家」里的模型存放目录是同一个目录，改一处另一处同步；一键脚本默认填你的 ComfyUI models 路径</span></div>
         <div style="display:flex;gap:7px;">
           <input type="text" id="cfgModelsDir" style="flex:1;" />
           <button class="btn btn-sm" onclick="browseFolder('cfgModelsDir')">浏览</button>
@@ -5079,17 +5082,35 @@ function buildGroupedLoraHtml(loras, wantRole, allowAuto, isNativeImage = false)
 function populateModelSelectors() {
   const m = appStatus?.models || {};
   const dits = m.available_dit || [];
-  const videoDits = dits.filter(d => d.role !== 'image' && d.role !== 'remake_swap' && d.role !== 'remake_edit');
-  const swapDits = dits.filter(d => d.role !== 'image');
-  const imgDits = dits.filter(d => d.role !== 'remake_swap' && d.role !== 'remake_edit');
+  // Per-project filtering: each creation project only lists the models it
+  // actually needs, so unrelated checkpoints don't clutter the selector.
+  const videoDits = dits.filter(d => ['fl2va', 'ref2va', 'general'].includes(d.role));
+  const swapDits = dits.filter(d => ['ref2va', 'remake_swap', 'remake_edit', 'general'].includes(d.role));
+  const imgOnly = dits.filter(d => d.role === 'image');
+  const imgDits = imgOnly.length ? imgOnly : dits.filter(d => d.role !== 'remake_swap' && d.role !== 'remake_edit');
+  // Hardware-based recommendation: Blackwell -> NVFP4, >=20GB VRAM -> INT8
+  // full fidelity, smaller cards -> INT4 (lightest, streams in low VRAM).
+  const hwDoc = appStatus?.env?.doctor || {};
+  const hwVram = hwDoc.vram_total_gb || 0;
+  const hwCc = hwDoc.gpu_cc || 0;
+  const recPrec = hwCc >= 120 ? 'nvfp4' : (hwVram >= 20 ? 'int8' : 'int4');
+  const isRec = d => (d.precision || '').toLowerCase().startsWith(recPrec);
+  const sortRecFirst = list => [...list].sort((a, b) => (isRec(b) ? 1 : 0) - (isRec(a) ? 1 : 0));
+  const hwHint = hwDoc.gpu_name
+    ? `硬件检测：${hwDoc.gpu_name} · ${hwVram}G 显存 → 本项目推荐 ${recPrec.toUpperCase()} 精度（★），已只显示本项目需要的模型`
+    : '未检测到显卡信息，已只显示本项目需要的模型';
+  ['pvCkpt', 'psCkpt', 'piCkpt'].forEach(id => {
+    const el = document.getElementById('hwRecHint-' + id);
+    if (el) el.textContent = hwHint;
+  });
   const loras = m.available_loras || [];
   const tes = m.available_text_encoders || [];
   const vaes = m.available_image_vaes || [];
   const dwds = m.available_dwd_adapters || [];
 
   const optDit = (list, autoLabel) =>
-    `<option value="auto">${esc(autoLabel)}</option>` +
-    list.map(d => `<option value="${esc(d.filename)}" data-i18n-skip>${esc(d.filename)} (${d.precision.toUpperCase()} · ${d.size_gb}G)</option>`).join('');
+    `<option value="auto">${esc(autoLabel)}（按硬件推荐 ${recPrec.toUpperCase()}）</option>` +
+    sortRecFirst(list).map(d => `<option value="${esc(d.filename)}" data-i18n-skip>${isRec(d) ? '★推荐 ' : ''}${esc(d.filename)} (${d.precision.toUpperCase()} · ${d.size_gb}G)</option>`).join('');
 
   const fillKeep = (id, html, fallback) => {
     const el = document.getElementById(id);
