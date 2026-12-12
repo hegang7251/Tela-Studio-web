@@ -3298,6 +3298,24 @@
 <!-- ================= SHARED RIGHT STAGE TEMPLATE ================= -->
 <template id="tplStage">
   <div class="stage-card">
+    <!-- Stage-top model bar: filtered per current project, synced with left panel -->
+    <div id="stageModelBar" style="border:1px solid var(--line);border-radius:11px;padding:10px 12px;background:var(--soft);margin-bottom:11px;">
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;">
+        <div style="flex:2;min-width:200px;">
+          <div class="lbl" style="margin:0 0 4px;">主模型（本项目）</div>
+          <select id="stageCkpt" onchange="onStageModelChange('ckpt')" style="width:100%;"></select>
+        </div>
+        <div style="flex:1;min-width:160px;">
+          <div class="lbl" style="margin:0 0 4px;">文本编码器</div>
+          <select id="stageTextEnc" onchange="onStageModelChange('text')" style="width:100%;"></select>
+        </div>
+        <div style="flex:1;min-width:160px;">
+          <div class="lbl" style="margin:0 0 4px;" id="stageVaeLbl">视频/音频编码 (VAE)</div>
+          <select id="stageVae" onchange="onStageModelChange('vae')" style="width:100%;"></select>
+        </div>
+      </div>
+      <div class="sub" id="stageHwHint" style="margin-top:6px;"></div>
+    </div>
     <!-- STAGE A: SWAP COMPARE -->
     <div id="st-swap">
       <div class="stage-bar" style="margin-bottom:11px;">
@@ -5126,8 +5144,10 @@ function populateModelSelectors() {
   fillKeep('psCkpt', optDit(swapDits, '自动匹配当前换人/编辑底座'), 'auto');
   fillKeep('piCkpt', optDit(imgDits, '自动（默认优先 H3-Image，未装时自动降级视频底座）'), 'auto');
 
+  const teRec = t => (t.precision || '').toLowerCase().startsWith(recPrec) || (recPrec === 'int4' && (t.precision || '').toLowerCase().includes('w4a8'));
   const teHtml = `<option value="">默认 Qwen3-VL 32B INT8</option>` +
-    tes.map(t => `<option value="${esc(t.filename)}">${esc(t.label)} (${t.size_gb}G)</option>`).join('');
+    [...tes].sort((a, b) => (teRec(b) ? 1 : 0) - (teRec(a) ? 1 : 0))
+      .map(t => `<option value="${esc(t.filename)}">${teRec(t) ? '★推荐 ' : ''}${esc(t.label)} (${t.size_gb}G)</option>`).join('');
   fillKeep('pvTextEnc', teHtml, '');
   fillKeep('psTextEnc', teHtml, '');
   fillKeep('piTextEnc', teHtml, '');
@@ -5148,6 +5168,7 @@ function populateModelSelectors() {
   populateRefmodSelects();
   renderShotCards();
   refreshCompatibilitySelects();
+  syncStageModelBar();
   updateImgEngineBadge();
   syncBeginnerRecipeSelect();
   schedulePreview();
@@ -5410,12 +5431,51 @@ function updateImgEngineBadge() {
 }
 
 /* ================= MODE, TASK & STAGE MOUNTING ================= */
+const STAGE_MODEL_MAP = {
+  video: { ckpt: 'pvCkpt', text: 'pvTextEnc', vae: 'pvVaeDec', vaeLbl: '视频/音频编码 (VAE 解码)' },
+  swap:  { ckpt: 'psCkpt', text: 'psTextEnc', vae: 'psVaeDec', vaeLbl: '视频/音频编码 (VAE 解码)' },
+  image: { ckpt: 'piCkpt', text: 'piTextEnc', vae: 'piImgVae', vaeLbl: '图像编码 (Image VAE)' },
+};
+function syncStageModelBar() {
+  const bar = document.getElementById('stageModelBar');
+  if (!bar) return;
+  const map = STAGE_MODEL_MAP[task];
+  bar.classList.toggle('hidden', !map);
+  if (!map) return;
+  const copy = (stageId, srcId) => {
+    const stageEl = document.getElementById(stageId);
+    const srcEl = document.getElementById(srcId);
+    if (!stageEl || !srcEl) return;
+    stageEl.innerHTML = srcEl.innerHTML;
+    stageEl.value = srcEl.value;
+  };
+  copy('stageCkpt', map.ckpt);
+  copy('stageTextEnc', map.text);
+  copy('stageVae', map.vae);
+  const lbl = document.getElementById('stageVaeLbl');
+  if (lbl) lbl.textContent = map.vaeLbl;
+  const hint = document.getElementById('stageHwHint');
+  const leftHint = document.getElementById('hwRecHint-' + map.ckpt);
+  if (hint) hint.textContent = leftHint ? leftHint.textContent : '';
+}
+function onStageModelChange(kind) {
+  const map = STAGE_MODEL_MAP[task];
+  if (!map) return;
+  const stageId = { ckpt: 'stageCkpt', text: 'stageTextEnc', vae: 'stageVae' }[kind];
+  const srcEl = document.getElementById(map[kind]);
+  const stageEl = document.getElementById(stageId);
+  if (!srcEl || !stageEl) return;
+  srcEl.value = stageEl.value;
+  srcEl.dispatchEvent(new Event('change', { bubbles: true }));
+  if (typeof schedulePreview === 'function') schedulePreview();
+}
 function mountStage() {
   const host = document.getElementById(mode === 'beginner' ? 'begStageHost' : 'proStageHost');
   const other = document.getElementById(mode === 'beginner' ? 'proStageHost' : 'begStageHost');
   other.innerHTML = '';
   host.innerHTML = document.getElementById('tplStage').innerHTML;
   ['swap', 'video', 'image', 'upscale'].forEach(k => document.getElementById('st-' + k)?.classList.toggle('hidden', k !== task));
+  syncStageModelBar();
   renderActiveStage();
   renderGallery();
 }
@@ -8903,14 +8963,14 @@ function buildTaskPayload(forSubmit = false) {
     const isRemake = state.swap.engine === 'viggle_swap' || state.swap.engine === 'viggle_edit';
     const body = {
       swap_engine: state.swap.engine || 'ref2va',
-      checkpoint: isPro ? document.getElementById('psCkpt').value : 'auto',
+      checkpoint: document.getElementById('psCkpt')?.value || 'auto',
       lora: isRemake ? 'none' : state.swap.lora,
       lora_strength: state.swap.loraStr,
       extra_loras: (isPro && !isRemake) ? _serializeExtraLoras('swap') : [],
       dit_quant: isPro ? (document.getElementById('psDitQuant')?.value || 'auto') : 'auto',
       attn_quant: isPro ? (document.getElementById('psAttnQuant')?.value || 'auto') : 'auto',
-      vae_dec_quant: isPro ? (document.getElementById('psVaeDec')?.value || 'int8') : 'int8',
-      text_encoder: isPro ? document.getElementById('psTextEnc').value : '',
+      vae_dec_quant: document.getElementById('psVaeDec')?.value || 'int8',
+      text_encoder: document.getElementById('psTextEnc')?.value || '',
       ref_tokens: (!isRemake && isPro) ? document.getElementById('psRefTokens').value : 'full',
       use_codecopsd: !isRemake && isPro && document.getElementById('psRefTokens').value === 'codec',
       ref_cache: isPro ? (document.getElementById('psRefCache')?.value || 'off') : 'off',
@@ -8992,9 +9052,7 @@ function buildTaskPayload(forSubmit = false) {
     const isShotsFrames = vsub === 'shots' && !isShotsRefmod;
     const carrySampling = isPro || !!activeRecipeId || state.video.proCustomized;
     const dwdVal = carrySampling ? (document.getElementById('pvDwd')?.value || '') : '';
-    const ckptVal = isPro
-      ? (document.getElementById('pvCkpt')?.value || 'auto')
-      : (dwdVal ? (document.getElementById('pvCkpt')?.value || 'auto') : 'auto');
+    const ckptVal = document.getElementById('pvCkpt')?.value || 'auto';
     const cleanShots = vsub === 'shots'
       ? (state.video.shots || []).map(sh => {
           const copy = { prompt: String(sh.prompt || ''), seconds: Number(sh.seconds) || 5, chain: sh.chain !== false };
@@ -9028,11 +9086,11 @@ function buildTaskPayload(forSubmit = false) {
       lora2_strength: isPro ? Math.max(0, Math.min(2, numOr(document.getElementById('pvLora2Str').value, 0.8))) : 0.8,
       extra_loras: isPro ? _serializeExtraLoras('video') : [],
       dwd_adapter: dwdVal,
-      text_encoder: isPro ? document.getElementById('pvTextEnc').value : '',
+      text_encoder: document.getElementById('pvTextEnc')?.value || '',
       dit_quant: isPro ? document.getElementById('pvDitQuant').value : 'auto',
       attn_quant: isPro ? document.getElementById('pvAttnQuant').value : 'auto',
       vae_enc_quant: isPro ? document.getElementById('pvVaeEnc').value : 'auto',
-      vae_dec_quant: isPro ? document.getElementById('pvVaeDec').value : 'auto',
+      vae_dec_quant: document.getElementById('pvVaeDec')?.value || 'auto',
       cuda_graph: isPro ? document.getElementById('pvCudaGraph').value : 'auto',
       ref_vlm_drop: isPro ? document.getElementById('pvRefVlmDrop').value : 'auto',
       ref_cache: isPro ? (document.getElementById('pvRefCache')?.value || 'off') : 'off',
@@ -9098,11 +9156,11 @@ function buildTaskPayload(forSubmit = false) {
   const isImgInpaint = imgSub === 'inpaint';
   return {
     image_submode: imgSub,
-    checkpoint: isPro ? document.getElementById('piCkpt').value : 'auto',
+    checkpoint: document.getElementById('piCkpt')?.value || 'auto',
     lora: state.image.lora, lora_strength: state.image.loraStr,
     extra_loras: isPro ? _serializeExtraLoras('image') : [],
-    image_vae: isPro ? document.getElementById('piImgVae').value : 'auto',
-    text_encoder: isPro ? document.getElementById('piTextEnc').value : '',
+    image_vae: document.getElementById('piImgVae')?.value || 'auto',
+    text_encoder: document.getElementById('piTextEnc')?.value || '',
     prompt: state.image.prompt,
     keep_raw_prompt: isPro ? document.getElementById('piKeepRaw').checked : false,
     aspect: state.image.aspect,

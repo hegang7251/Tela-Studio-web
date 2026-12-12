@@ -20,3 +20,8 @@
   detection hint and ★ recommendation by GPU/VRAM (Blackwell NVFP4,
   >=20GB INT8, smaller cards INT4). Settings and Model Manager directory
   fields are labelled as the same shared TELA_MODELS directory.
+- Right stage now has a model bar above the stage (main model / text
+  encoder / video-audio or image VAE) that switches and filters per current
+  project (text-to-video, person-swap, text-to-image), stays in sync with
+  the left panel, shows the hardware recommendation, and is honored in
+  beginner mode too. Text encoders also get ★ hardware recommendations.
