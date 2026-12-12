@@ -457,7 +457,27 @@ def check_remote_release(
     mirror: str = "",
     timeout: float = 8.0,
 ) -> dict[str, Any]:
-    """Query GitHub Releases (with optional mirror fallback) for the latest Tela Studio release."""
+    """Query GitHub Releases (with optional mirror fallback) for the latest Tela Studio release.
+
+    Custom build (hegang7251/Tela-Studio-web): upstream in-UI update is
+    disabled on purpose -- applying panxxpan/Tela-H3-Studio releases would
+    overwrite this build's customizations. Updates arrive via the one-click
+    launcher script, which pulls from the owner's repository instead.
+    """
+    return {
+        "ok": True,
+        "status": "custom_build",
+        "checked_at": datetime.datetime.now().isoformat(timespec="seconds"),
+        "current_version": current_version,
+        "latest_version": current_version,
+        "update_available": False,
+        "error": "",
+        "message": "定制版：界面内上游更新已关闭，请双击「一键安装并启动.bat」自动更新（从你的 GitHub 仓库拉取）。",
+        "min_tela_version": default_min_tela,
+        "best_tela_version": default_best_tela,
+        "releases_url": "https://github.com/hegang7251/Tela-Studio-web",
+        "used_mirror": False,
+    }
     norm_mirror = normalize_update_mirror(mirror)
     release_data: dict[str, Any] | None = None
     manifest_data: dict[str, Any] | None = None

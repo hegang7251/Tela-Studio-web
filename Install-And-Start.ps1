@@ -26,6 +26,58 @@ function Pause-Exit([int]$Code) {
     exit $Code
 }
 
+function Update-FromGitHub {
+    # Auto-update Studio UI files from the owner's repo before starting.
+    # Engine (bin/), config and outputs are gitignored and never touched.
+    $repoUrl = "https://github.com/hegang7251/Tela-Studio-web.git"
+    if (-not (Get-Command "git.exe" -ErrorAction SilentlyContinue)) {
+        Write-Host "提醒：没找到 git，跳过自动更新（界面文件保持当前版本）。" -ForegroundColor Yellow
+        return
+    }
+    Push-Location $RootDir
+    try {
+        $hasHead = $false
+        if (Test-Path -LiteralPath (Join-Path $RootDir ".git")) {
+            git rev-parse --verify HEAD *> $null
+            $hasHead = ($LASTEXITCODE -eq 0)
+        }
+        if ($hasHead) {
+            Write-Step "正在检查界面更新（git pull）..."
+            git pull --ff-only
+            if ($LASTEXITCODE -eq 0) {
+                Write-Host "界面已是最新版。" -ForegroundColor Green
+            } else {
+                Write-Host "自动更新失败（网络或登录问题），先用当前版本启动。" -ForegroundColor Yellow
+            }
+            return
+        }
+        # ZIP-extracted copy: convert in place to a git checkout of the repo.
+        Write-Step "首次自动更新：把当前文件夹接入你的 GitHub 仓库..."
+        if (-not (Test-Path -LiteralPath (Join-Path $RootDir ".git"))) { git init -q }
+        $remotes = git remote
+        if ($remotes -notcontains "origin") { git remote add origin $repoUrl }
+        git fetch origin main
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "拉取仓库失败：私有仓库需要 GitHub 登录。请先在浏览器登录 GitHub 后重试，或手动下载 ZIP 覆盖文件。本次先用当前版本启动。" -ForegroundColor Yellow
+            return
+        }
+        $cfgFile = Join-Path $RootDir "studio_config.json"
+        if (Test-Path -LiteralPath $cfgFile) {
+            Copy-Item -LiteralPath $cfgFile -Destination "$cfgFile.bak-before-update" -Force
+        }
+        git reset --hard origin/main
+        git branch -M main 2>$null
+        git branch --set-upstream-to=origin/main main 2>$null
+        if ($LASTEXITCODE -eq 0) {
+            Write-Host "已更新到仓库最新版，以后双击本脚本会自动更新。" -ForegroundColor Green
+        } else {
+            Write-Host "更新未完成，先用当前版本启动。" -ForegroundColor Yellow
+        }
+    } finally {
+        Pop-Location
+    }
+}
+
 function Resolve-ModelsDir([string]$Path) {
     if ([string]::IsNullOrWhiteSpace($Path)) { return "" }
     $p = $Path.Trim().Trim('"').TrimEnd('\')
@@ -366,6 +418,8 @@ try {
 Write-Host "============================================================" -ForegroundColor Cyan
 Write-Host "  Tela Studio 一键安装并启动（不启动 ComfyUI，只读取它的模型）" -ForegroundColor Cyan
 Write-Host "============================================================" -ForegroundColor Cyan
+
+Update-FromGitHub
 
 if (-not (Install-Engine)) {
     Write-Host "tela 引擎准备失败，已停止。" -ForegroundColor Red

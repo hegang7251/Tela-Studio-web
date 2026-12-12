@@ -25,3 +25,7 @@
   project (text-to-video, person-swap, text-to-image), stays in sync with
   the left panel, shows the hardware recommendation, and is honored in
   beginner mode too. Text encoders also get ★ hardware recommendations.
+- One-click launcher now auto-updates UI files from hegang7251/Tela-Studio-web
+  before starting (git pull; ZIP-extracted copies are converted in place,
+  engine/config/outputs untouched). In-UI upstream update is disabled for
+  this custom build so panxxpan releases cannot overwrite customizations.
