@@ -1,0 +1,11 @@
+# Changes / 改动记录
+
+- Based on panxxpan/Tela-H3-Studio **v0.4.12** (interface layer only).
+- Added `Install-And-Start.ps1`, `一键安装并启动.bat`, `一键启动Tela.bat`,
+  `重置模型路径.bat`, and `README-一键安装.md`: first run downloads the
+  sfumato-ai/tela **v0.5.19** Windows engine (cu134/cu128 auto-selected from
+  the NVIDIA driver), prepares Python + UI dependencies, points Tela at an
+  existing ComfyUI `models` folder (read-only; ComfyUI is never started),
+  then launches Tela Studio.
+- Extended `.gitignore` for downloaded engine/Python/runtime files.
+- Upstream code, license, and documentation are otherwise unchanged.

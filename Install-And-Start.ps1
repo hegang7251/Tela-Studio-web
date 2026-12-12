@@ -1,0 +1,386 @@
+﻿# Tela Studio one-click install & start (Windows)
+# First run: downloads the tela engine, prepares Python, asks for the ComfyUI
+# models folder once, then starts Tela Studio. ComfyUI itself is never started;
+# its models folder is only read.
+$ErrorActionPreference = "Continue"
+[Console]::InputEncoding = [System.Text.Encoding]::UTF8
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$OutputEncoding = [System.Text.Encoding]::UTF8
+$env:PYTHONUTF8 = "1"
+$env:PYTHONIOENCODING = "utf-8"
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+$RootDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$LauncherConfigFile = Join-Path $RootDir "tela_launcher_config.json"
+$ResetPaths = $args -contains "/reset" -or $args -contains "-reset"
+$EngineVersion = "v0.5.19"
+
+function Write-Step([string]$Text) {
+    Write-Host ""
+    Write-Host $Text -ForegroundColor Cyan
+}
+
+function Pause-Exit([int]$Code) {
+    Write-Host ""
+    Read-Host "按回车键关闭窗口"
+    exit $Code
+}
+
+function Resolve-ModelsDir([string]$Path) {
+    if ([string]::IsNullOrWhiteSpace($Path)) { return "" }
+    $p = $Path.Trim().Trim('"').TrimEnd('\')
+    if ((Test-Path -LiteralPath (Join-Path $p "diffusion_models") -PathType Container) -or `
+        (Test-Path -LiteralPath (Join-Path $p "vae") -PathType Container) -or `
+        ((Split-Path -Leaf $p).ToLower() -eq "models")) {
+        return $p
+    }
+    if (Test-Path -LiteralPath (Join-Path $p "models") -PathType Container) {
+        return (Join-Path $p "models")
+    }
+    if (Test-Path -LiteralPath (Join-Path $p "ComfyUI\models") -PathType Container) {
+        return (Join-Path $p "ComfyUI\models")
+    }
+    return $p
+}
+
+function Get-H3ModelScore([string]$ModelsDir) {
+    if (-not $ModelsDir -or -not (Test-Path -LiteralPath $ModelsDir -PathType Container)) { return -1 }
+    $score = 0
+    foreach ($sub in @("diffusion_models", "text_encoders", "vae", "loras")) {
+        $dir = Join-Path $ModelsDir $sub
+        if (Test-Path -LiteralPath $dir -PathType Container) {
+            $score += 1
+            foreach ($f in (Get-ChildItem -LiteralPath $dir -File -Filter "*.safetensors" -ErrorAction SilentlyContinue)) {
+                if ($f.Name -match "(?i)minimax|h3|singularity|viggle|pika") { $score += 10 }
+            }
+        }
+    }
+    return $score
+}
+
+function Pick-Folder([string]$Description, [string]$InitialPath) {
+    Add-Type -AssemblyName System.Windows.Forms
+    $dialog = New-Object System.Windows.Forms.FolderBrowserDialog
+    $dialog.Description = $Description
+    $dialog.ShowNewFolderButton = $false
+    if ($InitialPath -and (Test-Path -LiteralPath $InitialPath -PathType Container)) {
+        $dialog.SelectedPath = $InitialPath
+    }
+    $owner = New-Object System.Windows.Forms.Form
+    $owner.TopMost = $true
+    $owner.ShowInTaskbar = $false
+    $owner.WindowState = [System.Windows.Forms.FormWindowState]::Minimized
+    try {
+        if ($dialog.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) {
+            return $dialog.SelectedPath
+        }
+        return ""
+    } finally {
+        $owner.Dispose()
+        $dialog.Dispose()
+    }
+}
+
+function Find-ComfyModels {
+    $candidates = New-Object System.Collections.Generic.List[string]
+    $parent = Split-Path -Parent $RootDir
+    if ($parent -and (Test-Path -LiteralPath $parent -PathType Container)) {
+        foreach ($d in (Get-ChildItem -LiteralPath $parent -Directory -ErrorAction SilentlyContinue)) {
+            if ($d.Name -match "(?i)comfy") { $candidates.Add((Resolve-ModelsDir $d.FullName)) }
+        }
+    }
+    foreach ($drive in @("C", "D", "E", "F", "G")) {
+        foreach ($rel in @(
+            "ComfyUI\models",
+            "ComfyUI_windows_portable\ComfyUI\models",
+            "AIGC\ComfyUI\models",
+            "AIGC\ComfyUI_windows_portable\ComfyUI\models",
+            "AI\ComfyUI\models",
+            "AI\ComfyUI_windows_portable\ComfyUI\models"
+        )) { $candidates.Add("${drive}:\$rel") }
+    }
+    $best = ""
+    $bestScore = 0
+    $seen = @{}
+    foreach ($cand in $candidates) {
+        if (-not $cand) { continue }
+        $key = $cand.ToLower()
+        if ($seen.ContainsKey($key)) { continue }
+        $seen[$key] = $true
+        $score = Get-H3ModelScore $cand
+        if ($score -gt $bestScore) { $bestScore = $score; $best = $cand }
+    }
+    return $best
+}
+
+function Get-CudaBuild {
+    # cu134 needs driver CUDA 13.0+ (R580+); cu128 needs CUDA 12.8+ (R570+).
+    try {
+        $out = & nvidia-smi 2>$null | Out-String
+        if ($out -match "CUDA Version:\s*(\d+)\.(\d+)") {
+            $major = [int]$Matches[1]
+            if ($major -ge 13) { return "cu134" }
+            return "cu128"
+        }
+    } catch {}
+    return "cu128"
+}
+
+function Install-Engine {
+    $exe = Join-Path $RootDir "bin\tela.exe"
+    if (Test-Path -LiteralPath $exe -PathType Leaf) { return $true }
+
+    $cuda = Get-CudaBuild
+    $zipName = "tela-windows-x86_64-$cuda.zip"
+    Write-Step "第一次运行：正在准备 tela 引擎 $EngineVersion（$cuda）..."
+
+    $zipPath = Join-Path $RootDir $zipName
+    if (-not (Test-Path -LiteralPath $zipPath -PathType Leaf)) {
+        $zipPath = Join-Path $env:TEMP $zipName
+        $url = "https://github.com/sfumato-ai/tela/releases/download/$EngineVersion/$zipName"
+        Write-Host "下载：$url"
+        try {
+            Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $zipPath -TimeoutSec 1800
+        } catch {
+            Write-Host "引擎下载失败：$($_.Exception.Message)" -ForegroundColor Red
+            Write-Host "可以手动下载 $zipName 放到本文件夹后重新双击启动脚本。" -ForegroundColor Yellow
+            return $false
+        }
+    }
+
+    $extractDir = Join-Path $env:TEMP ("tela-engine-" + [Guid]::NewGuid().ToString("N"))
+    New-Item -ItemType Directory -Force -Path $extractDir | Out-Null
+    try {
+        Expand-Archive -LiteralPath $zipPath -DestinationPath $extractDir -Force
+        $found = Get-ChildItem -LiteralPath $extractDir -Recurse -File -Filter "tela.exe" -ErrorAction SilentlyContinue |
+            Where-Object { (Split-Path -Leaf (Split-Path -Parent $_.FullName)) -eq "bin" } |
+            Select-Object -First 1
+        if (-not $found) {
+            Write-Host "引擎压缩包里没找到 bin\tela.exe。" -ForegroundColor Red
+            return $false
+        }
+        $engineRoot = Split-Path -Parent (Split-Path -Parent $found.FullName)
+        $protected = @("studio", "run_tela.py", "Install-And-Start.ps1", "tela_launcher_config.json", "studio_config.json")
+        foreach ($item in (Get-ChildItem -LiteralPath $engineRoot -Force)) {
+            if ($protected -contains $item.Name) { continue }
+            Copy-Item -LiteralPath $item.FullName -Destination $RootDir -Recurse -Force
+        }
+    } finally {
+        Remove-Item -LiteralPath $extractDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    return (Test-Path -LiteralPath $exe -PathType Leaf)
+}
+
+function Test-Python([string]$Exe) {
+    if (-not $Exe -or -not (Test-Path -LiteralPath $Exe -PathType Leaf)) { return $false }
+    try {
+        $out = & $Exe -c "import sys; print('PY_OK' if sys.version_info >= (3, 9) else 'OLD')" 2>$null
+        return ($LASTEXITCODE -eq 0 -and ($out -join "") -match "PY_OK")
+    } catch { return $false }
+}
+
+function Test-PythonDeps([string]$Exe) {
+    try {
+        & $Exe -c "import fastapi, uvicorn, multipart, requests" 2>$null
+        return ($LASTEXITCODE -eq 0)
+    } catch { return $false }
+}
+
+function Install-PortablePython {
+    Write-Step "没找到可用的 Python，正在下载便携版 Python 3.12（只需第一次）..."
+    $pyDir = Join-Path $RootDir "python_embeded"
+    New-Item -ItemType Directory -Force -Path $pyDir | Out-Null
+    $zip = Join-Path $env:TEMP "tela_python312_embed.zip"
+    $ok = $false
+    foreach ($url in @(
+        "https://mirrors.huaweicloud.com/python/3.12.8/python-3.12.8-embed-amd64.zip",
+        "https://www.python.org/ftp/python/3.12.8/python-3.12.8-embed-amd64.zip"
+    )) {
+        try {
+            Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $zip -TimeoutSec 300
+            if ((Test-Path $zip) -and ((Get-Item $zip).Length -gt 5000000)) { $ok = $true; break }
+        } catch {}
+    }
+    if (-not $ok) { return "" }
+    Expand-Archive -LiteralPath $zip -DestinationPath $pyDir -Force
+    "python312.zip`r`n.`r`n..`r`nLib\site-packages`r`nimport site`r`n" |
+        Set-Content -LiteralPath (Join-Path $pyDir "python312._pth") -Encoding ASCII
+    $exe = Join-Path $pyDir "python.exe"
+    $getPip = Join-Path $env:TEMP "tela_get_pip.py"
+    foreach ($url in @("https://mirrors.aliyun.com/pypi/get-pip.py", "https://bootstrap.pypa.io/get-pip.py")) {
+        try {
+            Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $getPip -TimeoutSec 120 -ErrorAction Stop
+            break
+        } catch {}
+    }
+    if (Test-Path -LiteralPath $getPip -PathType Leaf) {
+        & $exe $getPip -i https://pypi.tuna.tsinghua.edu.cn/simple --no-warn-script-location | Out-Host
+        if ($LASTEXITCODE -ne 0) { & $exe $getPip --no-warn-script-location | Out-Host }
+    }
+    if (Test-Python $exe) { return $exe }
+    return ""
+}
+
+function Find-Python([string]$ModelsDir) {
+    $candidates = New-Object System.Collections.Generic.List[string]
+    $candidates.Add((Join-Path $RootDir "python_embeded\python.exe"))
+    $candidates.Add((Join-Path $RootDir ".venv\Scripts\python.exe"))
+    $candidates.Add((Join-Path $RootDir "venv\Scripts\python.exe"))
+    $pyLauncher = Get-Command "py.exe" -ErrorAction SilentlyContinue
+    if ($pyLauncher) {
+        try {
+            $resolved = (& $pyLauncher.Source -3 -c "import sys; print(sys.executable)" 2>$null | Select-Object -First 1)
+            if ($resolved) { $candidates.Add($resolved.Trim()) }
+        } catch {}
+    }
+    foreach ($name in @("python.exe", "python3.exe")) {
+        foreach ($cmd in (Get-Command $name -All -ErrorAction SilentlyContinue)) {
+            $candidates.Add($cmd.Source)
+        }
+    }
+    if ($ModelsDir) {
+        $comfyDir = Split-Path -Parent $ModelsDir
+        $portableDir = Split-Path -Parent $comfyDir
+        if ($portableDir) { $candidates.Add((Join-Path $portableDir "python_embeded\python.exe")) }
+        if ($comfyDir) { $candidates.Add((Join-Path $comfyDir "python_embeded\python.exe")) }
+    }
+    $firstWorking = ""
+    $seen = @{}
+    foreach ($cand in $candidates) {
+        if (-not $cand) { continue }
+        $key = $cand.ToLower()
+        if ($seen.ContainsKey($key)) { continue }
+        $seen[$key] = $true
+        if (Test-Python $cand) {
+            if (-not $firstWorking) { $firstWorking = $cand }
+            if (Test-PythonDeps $cand) { return $cand }
+        }
+    }
+    if ($firstWorking) { return $firstWorking }
+    return (Install-PortablePython)
+}
+
+function Ensure-PythonDeps([string]$PythonExe) {
+    if (Test-PythonDeps $PythonExe) { return $true }
+    Write-Step "正在安装 Tela Studio 界面依赖（只需第一次）..."
+    & $PythonExe -m pip --version >$null 2>$null
+    if ($LASTEXITCODE -ne 0) { & $PythonExe -m ensurepip --upgrade }
+    & $PythonExe -m pip install -U fastapi uvicorn python-multipart requests -i https://pypi.tuna.tsinghua.edu.cn/simple --no-warn-script-location
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "镜像源安装失败，改用官方 PyPI 重试..." -ForegroundColor Yellow
+        & $PythonExe -m pip install -U fastapi uvicorn python-multipart requests --no-warn-script-location
+    }
+    return (Test-PythonDeps $PythonExe)
+}
+
+function Update-StudioConfig([string]$ModelsDir) {
+    $configFile = Join-Path $RootDir "studio_config.json"
+    $cfg = $null
+    if (Test-Path -LiteralPath $configFile -PathType Leaf) {
+        try { $cfg = Get-Content -LiteralPath $configFile -Raw -Encoding UTF8 | ConvertFrom-Json } catch {}
+    }
+    if ($null -eq $cfg) { $cfg = New-Object PSObject }
+    $oldModels = ""
+    if ($cfg.PSObject.Properties.Name -contains "models_dir") { $oldModels = [string]$cfg.models_dir }
+    if ($oldModels -ne $ModelsDir -and (Test-Path -LiteralPath $configFile -PathType Leaf)) {
+        $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
+        Copy-Item -LiteralPath $configFile -Destination "$configFile.bak-$stamp" -Force
+        Write-Host "已备份原配置：studio_config.json.bak-$stamp" -ForegroundColor DarkGray
+    }
+    $cfg | Add-Member -NotePropertyName "models_dir" -NotePropertyValue $ModelsDir -Force
+    $cfg | Add-Member -NotePropertyName "onboarding_done" -NotePropertyValue $true -Force
+    $cfg | Add-Member -NotePropertyName "user_mode" -NotePropertyValue "comfyui" -Force
+    $cfg | Add-Member -NotePropertyName "comfyui_fallback" -NotePropertyValue $true -Force
+    if (-not ($cfg.PSObject.Properties.Name -contains "extra_models_dirs")) {
+        $cfg | Add-Member -NotePropertyName "extra_models_dirs" -NotePropertyValue @() -Force
+    }
+    $cfg | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $configFile -Encoding UTF8
+}
+
+# Already running? Just open the browser.
+try {
+    $resp = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:17860/" -TimeoutSec 2 -ErrorAction Stop
+    if ($resp.Content -match "(?i)tela") {
+        Write-Host "Tela Studio 已经在运行，正在打开浏览器..." -ForegroundColor Green
+        Start-Process "http://127.0.0.1:17860/"
+        exit 0
+    }
+} catch {}
+
+Write-Host "============================================================" -ForegroundColor Cyan
+Write-Host "  Tela Studio 一键安装并启动（不启动 ComfyUI，只读取它的模型）" -ForegroundColor Cyan
+Write-Host "============================================================" -ForegroundColor Cyan
+
+if (-not (Install-Engine)) {
+    Write-Host "tela 引擎准备失败，已停止。" -ForegroundColor Red
+    Pause-Exit 1
+}
+Write-Host "tela 引擎：bin\tela.exe 已就绪" -ForegroundColor Green
+
+$ModelsDir = ""
+if (-not $ResetPaths -and (Test-Path -LiteralPath $LauncherConfigFile -PathType Leaf)) {
+    try {
+        $saved = Get-Content -LiteralPath $LauncherConfigFile -Raw -Encoding UTF8 | ConvertFrom-Json
+        $ModelsDir = Resolve-ModelsDir ([string]$saved.comfyui_models)
+    } catch {}
+}
+if ((Get-H3ModelScore $ModelsDir) -lt 0) { $ModelsDir = Find-ComfyModels }
+if ((Get-H3ModelScore $ModelsDir) -lt 0) {
+    Write-Step "请选择 ComfyUI 文件夹（或直接选 ComfyUI\models 文件夹）"
+    $picked = Pick-Folder "选择 ComfyUI 文件夹或 ComfyUI\models 文件夹" (Split-Path -Parent $RootDir)
+    if (-not $picked) {
+        Write-Host "已取消。" -ForegroundColor Yellow
+        Pause-Exit 1
+    }
+    $ModelsDir = Resolve-ModelsDir $picked
+}
+if (-not (Test-Path -LiteralPath $ModelsDir -PathType Container)) {
+    Write-Host "找不到模型目录：$ModelsDir" -ForegroundColor Red
+    Pause-Exit 1
+}
+[ordered]@{ comfyui_models = $ModelsDir } | ConvertTo-Json |
+    Set-Content -LiteralPath $LauncherConfigFile -Encoding UTF8
+
+Write-Host ""
+Write-Host "模型目录：$ModelsDir（只读使用，不启动 ComfyUI）" -ForegroundColor Green
+if ((Get-H3ModelScore $ModelsDir) -le 4) {
+    Write-Host "提醒：这个目录里没扫到明显的 MiniMax-H3 模型文件，启动后请在「模型管家」里确认或下载。" -ForegroundColor Yellow
+}
+
+Update-StudioConfig $ModelsDir
+
+$PythonExe = Find-Python $ModelsDir
+if (-not $PythonExe) {
+    Write-Host "找不到 Python，也没能下载便携版，请检查网络后重试。" -ForegroundColor Red
+    Pause-Exit 1
+}
+Write-Host "Python：$PythonExe" -ForegroundColor Green
+if (-not (Ensure-PythonDeps $PythonExe)) {
+    Write-Host "界面依赖安装失败，请检查网络后重试。" -ForegroundColor Red
+    Pause-Exit 1
+}
+
+if (-not (Get-Command "ffmpeg.exe" -ErrorAction SilentlyContinue)) {
+    Write-Host "提醒：系统 PATH 里没找到 ffmpeg，生成视频可能受影响；可在 Tela 的「模型管家」里补齐。" -ForegroundColor Yellow
+}
+
+$env:TELA_MODELS = $ModelsDir
+$env:COMFYUI_MODELS = $ModelsDir
+$env:PYTHONPATH = $RootDir
+$env:TELA_ROOT_DIR = $RootDir
+$env:TELA_PORT = "17860"
+$env:CUDA_DEVICE_ORDER = "PCI_BUS_ID"
+
+Write-Step "正在启动 Tela Studio，浏览器会自动打开 http://127.0.0.1:17860/"
+Write-Host "使用期间请保持这个黑色窗口开启；要停止就按 Ctrl+C 或关闭窗口。" -ForegroundColor Yellow
+Write-Host ""
+
+Set-Location -LiteralPath $RootDir
+& $PythonExe (Join-Path $RootDir "run_tela.py")
+$code = $LASTEXITCODE
+if ($code -ne 0) {
+    Write-Host ""
+    Write-Host "Tela Studio 已退出，代码：$code" -ForegroundColor Red
+    Pause-Exit $code
+}
+exit 0

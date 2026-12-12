@@ -1,0 +1,225 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Build a clean, reproducible release zip for Tela Studio.
+
+Usage:
+    python tools/build_release.py
+    python tools/build_release.py --output dist/Tela-H3-Studio-v0.3.4.zip
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime
+import hashlib
+import json
+from pathlib import Path
+import re
+import sys
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[1]
+
+TOP_LEVEL_FILES = (
+    "README.md",
+    "README.zh-CN.md",
+    "CHANGELOG.md",
+    "CHANGELOG.zh-CN.md",
+    "LICENSE",
+    "requirements.txt",
+    "run_tela.py",
+    "启动Tela创作中台.bat",
+)
+
+DOC_FILES = (
+    "docs/I18N.md",
+    "docs/screenshots/tela-studio-main.png",
+)
+
+REQUIRED_IN_ZIP = (
+    "README.md",
+    "README.zh-CN.md",
+    "CHANGELOG.md",
+    "CHANGELOG.zh-CN.md",
+    "LICENSE",
+    "requirements.txt",
+    "run_tela.py",
+    "启动Tela创作中台.bat",
+    "studio/__init__.py",
+    "studio/app.py",
+    "studio/h3_prompt_skill.py",
+    "studio/skills/h3-prompt-writing/SKILL.md",
+    "studio/skills/h3-prompt-writing/references/base-en.txt",
+    "studio/skills/h3-prompt-writing/references/ref-en.txt",
+    "studio/task_queue.py",
+    "studio/mcp_server.py",
+    "studio/updater.py",
+    "studio/i18n.py",
+    "studio/model_registry.py",
+    "studio/bootstrap.ps1",
+    "studio/static/index.html",
+    "studio/static/i18n.js",
+    "studio/static/i18n.css",
+    "studio/static/locales/zh-CN.json",
+    "studio/static/locales/zh-TW.json",
+    "studio/static/locales/en.json",
+)
+
+EXCLUDED_DIRS = {"__pycache__", ".git", ".pytest_cache", ".mypy_cache", "node_modules"}
+EXCLUDED_SUFFIXES = {".pyc", ".pyo", ".pyd", ".tmp", ".log", ".bak"}
+
+
+def _read_app_const(root: Path, const_name: str, default: str = "") -> str:
+    app_py = root / "studio" / "app.py"
+    text = app_py.read_text(encoding="utf-8")
+    m = re.search(rf'^{re.escape(const_name)}\s*=\s*"([^"]+)"', text, re.MULTILINE)
+    if not m:
+        if default:
+            return default
+        raise RuntimeError(f"Could not find {const_name} in {app_py}")
+    return m.group(1).strip()
+
+
+def read_studio_version(root: Path) -> str:
+    return _read_app_const(root, "STUDIO_VERSION")
+
+
+def read_tela_compat_versions(root: Path) -> tuple[str, str]:
+    min_ver = _read_app_const(root, "RECOMMENDED_TELA_VERSION", "0.4.21")
+    best_ver = _read_app_const(root, "BEST_TELA_VERSION", min_ver)
+    return min_ver, best_ver
+
+
+def collect_release_files(root: Path) -> list[tuple[Path, str]]:
+    entries: list[tuple[Path, str]] = []
+    seen: set[str] = set()
+
+    def _add(rel: str, required: bool = False) -> None:
+        full = root / rel
+        if not full.is_file():
+            if required:
+                raise FileNotFoundError(f"Missing required release file: {rel}")
+            return
+        arc = rel.replace("\\", "/")
+        if arc not in seen:
+            seen.add(arc)
+            entries.append((full, arc))
+
+    for rel in TOP_LEVEL_FILES:
+        _add(rel, required=True)
+
+    for rel in DOC_FILES:
+        _add(rel, required=False)
+
+    studio_dir = root / "studio"
+    if not studio_dir.is_dir():
+        raise FileNotFoundError("Missing studio/ directory")
+
+    for path in sorted(studio_dir.rglob("*")):
+        if not path.is_file():
+            continue
+        if any(part in EXCLUDED_DIRS for part in path.parts):
+            continue
+        if path.suffix.lower() in EXCLUDED_SUFFIXES:
+            continue
+        rel = path.relative_to(root).as_posix()
+        _add(rel, required=True)
+
+    return entries
+
+
+def build_zip(root: Path, output_path: Path | None = None) -> Path:
+    version = read_studio_version(root)
+    out = output_path or (root / f"Tela-H3-Studio-v{version}.zip")
+    out.parent.mkdir(parents=True, exist_ok=True)
+
+    entries = collect_release_files(root)
+    arc_names = {arc for _, arc in entries}
+    missing = [req for req in REQUIRED_IN_ZIP if req not in arc_names]
+    if missing:
+        raise RuntimeError("Missing required files for release archive: " + ", ".join(missing))
+
+    with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+        for full, arc in entries:
+            zf.write(full, arcname=arc)
+
+    # Verify archive integrity, absence of forbidden user/runtime files, and full
+    # compatibility with studio/updater.py's self-update whitelist & core-file contract.
+    with zipfile.ZipFile(out, "r") as zf:
+        bad = zf.testzip()
+        if bad is not None:
+            raise RuntimeError(f"Corrupted zip entry: {bad}")
+        names = zf.namelist()
+        for name in names:
+            if (
+                name.startswith(("bin/", "outputs/", ".git/"))
+                or "__pycache__" in name
+                or name.endswith((".zip", ".pyc"))
+                or name in ("studio_config.json", "studio_recipes.json", "studio_prompts.json", "studio_task_history.json")
+            ):
+                raise RuntimeError(f"Forbidden runtime file leaked into release archive: {name}")
+
+    sha256 = hashlib.sha256(out.read_bytes()).hexdigest()
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from studio.updater import validate_update_archive
+
+    validate_update_archive(out, expected_sha256=sha256, require_core_files=True)
+    size_bytes = out.stat().st_size
+    size_kb = size_bytes / 1024.0
+    min_tela, best_tela = read_tela_compat_versions(root)
+
+    # Emit companion release artifacts for Tela Studio self-updater verification
+    sums_path = out.parent / "SHA256SUMS.txt"
+    sums_path.write_text(f"{sha256}  {out.name}\n", encoding="utf-8")
+
+    manifest_path = out.parent / "update-manifest.json"
+    manifest = {
+        "schema": 1,
+        "version": version,
+        "asset_name": out.name,
+        "sha256": sha256,
+        "size_bytes": size_bytes,
+        "min_tela_version": min_tela,
+        "best_tela_version": best_tela,
+        "tela_releases_url": "https://github.com/sfumato-ai/tela/releases",
+        "published_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    print(f"Built {out.name} (v{version}) — {len(entries)} files, {size_kb:.1f} KB")
+    print(f"SHA-256: {sha256}")
+    print(f"Compatible Tela engine: min v{min_tela} / best v{best_tela}")
+    print(f"Sidecars: {sums_path.name}, {manifest_path.name}")
+    for _, arc in entries:
+        print(f"  + {arc}")
+    return out
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Build or verify a clean Tela Studio release archive.")
+    parser.add_argument("--output", "-o", type=Path, default=None, help="Output zip file path")
+    parser.add_argument(
+        "--verify",
+        type=Path,
+        default=None,
+        help="Verify an existing release zip against studio/updater.py whitelist & core-file rules without rebuilding",
+    )
+    args = parser.parse_args(argv)
+    if args.verify is not None:
+        if str(ROOT) not in sys.path:
+            sys.path.insert(0, str(ROOT))
+        from studio.updater import validate_update_archive
+
+        info = validate_update_archive(args.verify, require_core_files=True)
+        print(
+            f"OK: {args.verify.name} passed updater validation "
+            f"({info['file_count']} files, SHA-256: {info['sha256']})"
+        )
+        return 0
+    build_zip(ROOT, args.output)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
