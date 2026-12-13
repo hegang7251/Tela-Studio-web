@@ -46,3 +46,6 @@
   locally overwritten tracked files no longer block updates.
 - Silence harmless Windows ConnectionResetError (WinError 10054) tracebacks
   when the browser drops a connection.
+- Write bin/tela.exe.manifest declaring activeCodePage UTF-8 so the engine
+  process ANSI code page is UTF-8 instead of GBK, fixing the Unicode
+  loading-bar crash at its root.

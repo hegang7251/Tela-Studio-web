@@ -108,6 +108,36 @@ BEST_TELA_VERSION = "0.5.19"
 os.environ.setdefault("CUDA_DEVICE_ORDER", "PCI_BUS_ID")
 
 
+def _ensure_tela_utf8_manifest() -> None:
+    """Drop an external app manifest next to tela.exe declaring UTF-8.
+
+    tela.exe converts its Unicode loading bar through the process ANSI code
+    page; on Chinese Windows that is GBK/CP936 and the conversion throws
+    ERROR_NO_UNICODE_TRANSLATION, killing renders. Console code-page tricks
+    do not change the ANSI code page, but an <activeCodePage>UTF-8</...>
+    manifest does (Windows 10 1903+), without modifying the binary.
+    """
+    if os.name != "nt":
+        return
+    try:
+        exe = BIN_DIR / "tela.exe"
+        manifest = BIN_DIR / "tela.exe.manifest"
+        if exe.is_file() and not manifest.exists():
+            manifest.write_text(
+                '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+                '<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">\n'
+                '  <application xmlns="urn:schemas-microsoft-com:asm.v3">\n'
+                '    <windowsSettings>\n'
+                '      <activeCodePage xmlns="http://schemas.microsoft.com/SMI/2019/WindowsSettings">UTF-8</activeCodePage>\n'
+                '    </windowsSettings>\n'
+                '  </application>\n'
+                '</assembly>\n',
+                encoding="utf-8",
+            )
+    except Exception:
+        pass
+
+
 def _configure_utf8_stdio() -> None:
     """Forces UTF-8 stdio/env on Chinese Windows (GBK/CP936) so console logs never crash."""
     os.environ["PYTHONUTF8"] = "1"
@@ -14540,6 +14570,7 @@ def main() -> None:
     import uvicorn
 
     _configure_utf8_stdio()
+    _ensure_tela_utf8_manifest()
     port = _resolve_listen_port()
     url = f"http://127.0.0.1:{port}"
     cfg = load_config()
