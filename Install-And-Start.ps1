@@ -57,10 +57,16 @@ function Update-FromGitHub {
         }
         if ($hasHead) {
             Write-Step "正在检查界面更新（git pull）..."
-            git @gitProxyArgs pull --ff-only
+            # Local edits to tracked files (e.g. manually overwritten from a
+            # ZIP) must not block updating: customizations live in the repo,
+            # config/engine/outputs are gitignored and untouched by reset.
+            git @gitProxyArgs fetch origin main
             if ($LASTEXITCODE -eq 0) {
-                Write-Host "界面已是最新版。" -ForegroundColor Green
-                return
+                git reset --hard origin/main
+                if ($LASTEXITCODE -eq 0) {
+                    Write-Host "界面已是最新版。" -ForegroundColor Green
+                    return
+                }
             }
             foreach ($mirror in @("https://ghfast.top/$repoUrl", "https://gh-proxy.com/$repoUrl")) {
                 Write-Host "直连失败，换镜像重试：$mirror" -ForegroundColor Yellow
