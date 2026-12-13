@@ -39,3 +39,6 @@
   code page" during renders.
 - Also wrap tela.exe renders in a hidden UTF-8 (chcp 65001) cmd console,
   since CREATE_NO_WINDOW children may not inherit the parent code page.
+- Launcher auto-update now reads the Windows system proxy from the registry
+  (git ignores it by default) and falls back to GitHub mirrors, so updates
+  work behind proxy software where direct github.com access fails.

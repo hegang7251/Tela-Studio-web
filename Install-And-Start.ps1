@@ -35,6 +35,19 @@ function Update-FromGitHub {
         Write-Host "提醒：没找到 git，跳过自动更新（界面文件保持当前版本）。" -ForegroundColor Yellow
         return
     }
+    # git does not use the Windows system proxy by default; read it from
+    # the registry so auto-update works behind proxy software in CN.
+    $gitProxyArgs = @()
+    try {
+        $inet = Get-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings" -ErrorAction Stop
+        if ($inet.ProxyEnable -eq 1 -and $inet.ProxyServer) {
+            $proxy = [string]$inet.ProxyServer
+            if ($proxy -match "https?=([^;]+)") { $proxy = $Matches[1] }
+            if ($proxy -notmatch "^https?://") { $proxy = "http://$proxy" }
+            $gitProxyArgs = @("-c", "http.proxy=$proxy", "-c", "https.proxy=$proxy")
+            Write-Host "检测到系统代理 $proxy，自动更新将通过代理拉取。" -ForegroundColor Cyan
+        }
+    } catch {}
     Push-Location $RootDir
     try {
         $hasHead = $false
@@ -44,12 +57,23 @@ function Update-FromGitHub {
         }
         if ($hasHead) {
             Write-Step "正在检查界面更新（git pull）..."
-            git pull --ff-only
+            git @gitProxyArgs pull --ff-only
             if ($LASTEXITCODE -eq 0) {
                 Write-Host "界面已是最新版。" -ForegroundColor Green
-            } else {
-                Write-Host "自动更新失败（网络或登录问题），先用当前版本启动。" -ForegroundColor Yellow
+                return
             }
+            foreach ($mirror in @("https://ghfast.top/$repoUrl", "https://gh-proxy.com/$repoUrl")) {
+                Write-Host "直连失败，换镜像重试：$mirror" -ForegroundColor Yellow
+                git @gitProxyArgs fetch $mirror main
+                if ($LASTEXITCODE -eq 0) {
+                    git reset --hard FETCH_HEAD
+                    if ($LASTEXITCODE -eq 0) {
+                        Write-Host "已通过镜像更新到最新版。" -ForegroundColor Green
+                        return
+                    }
+                }
+            }
+            Write-Host "自动更新失败：连不上 GitHub。请确认代理软件已开启并设为系统代理后重新双击脚本；本次先用当前版本启动。" -ForegroundColor Yellow
             return
         }
         # ZIP-extracted copy: convert in place to a git checkout of the repo.
@@ -57,7 +81,7 @@ function Update-FromGitHub {
         if (-not (Test-Path -LiteralPath (Join-Path $RootDir ".git"))) { git init -q }
         $remotes = git remote
         if ($remotes -notcontains "origin") { git remote add origin $repoUrl }
-        git fetch origin main
+        git @gitProxyArgs fetch origin main
         if ($LASTEXITCODE -ne 0) {
             Write-Host "拉取仓库失败：私有仓库需要 GitHub 登录。请先在浏览器登录 GitHub 后重试，或手动下载 ZIP 覆盖文件。本次先用当前版本启动。" -ForegroundColor Yellow
             return
