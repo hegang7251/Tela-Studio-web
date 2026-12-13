@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="410" viewBox="0 0 960 410">
+<rect width="960" height="100%" fill="#0b1220"/>
+<text x="40" y="52" fill="#e2e8f0" font-size="30" font-family="sans-serif" font-weight="bold">图生视频（新手模式）</text>
+<rect x="40" y="80" width="880" height="52" rx="10" fill="#111c30" stroke="#1e3a5f"/>
+<circle cx="76" cy="106" r="16" fill="#2563eb"/><text x="76" y="112" fill="#fff" font-size="16" text-anchor="middle" font-family="sans-serif">1</text>
+<text x="110" y="112" fill="#e2e8f0" font-size="19" font-family="sans-serif">顶部点「视频生成」</text>
+<text x="520" y="112" fill="#94a3b8" font-size="16" font-family="sans-serif"></text>
+<rect x="40" y="144" width="880" height="52" rx="10" fill="#111c30" stroke="#1e3a5f"/>
+<circle cx="76" cy="170" r="16" fill="#2563eb"/><text x="76" y="176" fill="#fff" font-size="16" text-anchor="middle" font-family="sans-serif">2</text>
+<text x="110" y="176" fill="#e2e8f0" font-size="19" font-family="sans-serif">上传一张图片</text>
+<text x="520" y="176" fill="#94a3b8" font-size="16" font-family="sans-serif">首帧图，决定画面长相</text>
+<rect x="40" y="208" width="880" height="52" rx="10" fill="#111c30" stroke="#1e3a5f"/>
+<circle cx="76" cy="234" r="16" fill="#2563eb"/><text x="76" y="240" fill="#fff" font-size="16" text-anchor="middle" font-family="sans-serif">3</text>
+<text x="110" y="240" fill="#e2e8f0" font-size="19" font-family="sans-serif">提示词写动作大白话</text>
+<text x="520" y="240" fill="#94a3b8" font-size="16" font-family="sans-serif">如：她转身微笑，头发飘动</text>
+<rect x="40" y="272" width="880" height="52" rx="10" fill="#111c30" stroke="#1e3a5f"/>
+<circle cx="76" cy="298" r="16" fill="#2563eb"/><text x="76" y="304" fill="#fff" font-size="16" text-anchor="middle" font-family="sans-serif">4</text>
+<text x="110" y="304" fill="#e2e8f0" font-size="19" font-family="sans-serif">点「大白话 → 专业提示词」</text>
+<text x="520" y="304" fill="#94a3b8" font-size="16" font-family="sans-serif">AI 扩写成专业提示词</text>
+<rect x="40" y="336" width="880" height="52" rx="10" fill="#111c30" stroke="#1e3a5f"/>
+<circle cx="76" cy="362" r="16" fill="#2563eb"/><text x="76" y="368" fill="#fff" font-size="16" text-anchor="middle" font-family="sans-serif">5</text>
+<text x="110" y="368" fill="#e2e8f0" font-size="19" font-family="sans-serif">点「开始生成有声视频」</text>
+<text x="520" y="368" fill="#94a3b8" font-size="16" font-family="sans-serif">图片动起来</text>
+</svg>

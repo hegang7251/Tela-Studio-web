@@ -71,3 +71,5 @@
 - Beginner video/image prompt boxes now explicitly guide plain-language
   input; AI button relabelled "大白话 → 专业提示词" (plain talk in,
   professional prompt out, then generate).
+- Added docs/新手教程.md beginner tutorial (text-to-video, image-to-video,
+  person swap, button-by-button guide, AI prompt setup) with flow diagrams.

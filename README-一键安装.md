@@ -3,6 +3,8 @@
 > 说明：本仓库只是针对 tela 项目的一键启动、自动更新和自动下载模型的脚本打包，
 > 不是原版软件。原版请到上游项目下载：界面 https://github.com/panxxpan/Tela-H3-Studio ，
 > 引擎 https://github.com/sfumato-ai/tela 。
+>
+> 📖 新手先看：[新手教程（文生视频 / 图生视频 / 视频换人）](docs/新手教程.md)
 
 
 拉下来双击就能用，不需要启动 ComfyUI。

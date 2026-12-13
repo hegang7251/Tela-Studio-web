@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="474" viewBox="0 0 960 474">
+<rect width="960" height="100%" fill="#0b1220"/>
+<text x="40" y="52" fill="#e2e8f0" font-size="30" font-family="sans-serif" font-weight="bold">视频换人（新手模式）</text>
+<rect x="40" y="80" width="880" height="52" rx="10" fill="#111c30" stroke="#1e3a5f"/>
+<circle cx="76" cy="106" r="16" fill="#2563eb"/><text x="76" y="112" fill="#fff" font-size="16" text-anchor="middle" font-family="sans-serif">1</text>
+<text x="110" y="112" fill="#e2e8f0" font-size="19" font-family="sans-serif">顶部点「视频换人」</text>
+<text x="520" y="112" fill="#94a3b8" font-size="16" font-family="sans-serif">选 Ref2VA 经典换人</text>
+<rect x="40" y="144" width="880" height="52" rx="10" fill="#111c30" stroke="#1e3a5f"/>
+<circle cx="76" cy="170" r="16" fill="#2563eb"/><text x="76" y="176" fill="#fff" font-size="16" text-anchor="middle" font-family="sans-serif">2</text>
+<text x="110" y="176" fill="#e2e8f0" font-size="19" font-family="sans-serif">左：上传角色图</text>
+<text x="520" y="176" fill="#94a3b8" font-size="16" font-family="sans-serif">要换成的人，半身/全身更好</text>
+<rect x="40" y="208" width="880" height="52" rx="10" fill="#111c30" stroke="#1e3a5f"/>
+<circle cx="76" cy="234" r="16" fill="#2563eb"/><text x="76" y="240" fill="#fff" font-size="16" text-anchor="middle" font-family="sans-serif">3</text>
+<text x="110" y="240" fill="#e2e8f0" font-size="19" font-family="sans-serif">右：上传原视频</text>
+<text x="520" y="240" fill="#94a3b8" font-size="16" font-family="sans-serif">动作和背景来自它</text>
+<rect x="40" y="272" width="880" height="52" rx="10" fill="#111c30" stroke="#1e3a5f"/>
+<circle cx="76" cy="298" r="16" fill="#2563eb"/><text x="76" y="304" fill="#fff" font-size="16" text-anchor="middle" font-family="sans-serif">4</text>
+<text x="110" y="304" fill="#e2e8f0" font-size="19" font-family="sans-serif">填「换成什么样的角色」</text>
+<text x="520" y="304" fill="#94a3b8" font-size="16" font-family="sans-serif">或点 AI 识别自动填</text>
+<rect x="40" y="336" width="880" height="52" rx="10" fill="#111c30" stroke="#1e3a5f"/>
+<circle cx="76" cy="362" r="16" fill="#2563eb"/><text x="76" y="368" fill="#fff" font-size="16" text-anchor="middle" font-family="sans-serif">5</text>
+<text x="110" y="368" fill="#e2e8f0" font-size="19" font-family="sans-serif">点「AI 看片写词」</text>
+<text x="520" y="368" fill="#94a3b8" font-size="16" font-family="sans-serif">生成专业换人提示词</text>
+<rect x="40" y="400" width="880" height="52" rx="10" fill="#111c30" stroke="#1e3a5f"/>
+<circle cx="76" cy="426" r="16" fill="#2563eb"/><text x="76" y="432" fill="#fff" font-size="16" text-anchor="middle" font-family="sans-serif">6</text>
+<text x="110" y="432" fill="#e2e8f0" font-size="19" font-family="sans-serif">先跑 5 秒试片</text>
+<text x="520" y="432" fill="#94a3b8" font-size="16" font-family="sans-serif">满意再跑全长</text>
+</svg>
