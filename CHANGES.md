@@ -53,3 +53,5 @@
   retry once with --preview off (live HUD lost, render proceeds).
 - Bump tela engine to v0.5.20 (latest upstream); launcher detects an older
   bin/tela.exe and upgrades it automatically.
+- Engine of unknown version is re-downloaded once and stamped with
+  bin/.tela-version so the installed engine version is always known.

@@ -272,15 +272,19 @@ function Install-Engine {
     if (Test-Path -LiteralPath $exe -PathType Leaf) {
         $cur = Get-EngineVersion $exe
         $want = [version]($EngineVersion.TrimStart("v"))
-        if (-not $cur) {
-            Write-Host "tela 引擎已存在（版本未知），直接使用。" -ForegroundColor Green
-            return $true
+        $marker = Join-Path $RootDir "bin\.tela-version"
+        if (-not $cur -and (Test-Path -LiteralPath $marker)) {
+            $cur = [version]((Get-Content -LiteralPath $marker -Raw).Trim().TrimStart("v"))
         }
-        if ($cur -ge $want) {
+        if (-not $cur) {
+            Write-Host "tela 引擎版本未知，重新下载 $EngineVersion 确保版本正确..." -ForegroundColor Yellow
+            $script:SkipEngineReuse = $true
+        } elseif ($cur -ge $want) {
             Write-Host "tela 引擎版本 v$cur，已是最新。" -ForegroundColor Green
             return $true
+        } else {
+            Write-Host "tela 引擎当前 v$cur，正在升级到 $EngineVersion..." -ForegroundColor Yellow
         }
-        Write-Host "tela 引擎当前 v$cur，正在升级到 $EngineVersion..." -ForegroundColor Yellow
         # fall through to download; existing-engine reuse is skipped below
         $script:SkipEngineReuse = $true
     }
@@ -345,7 +349,11 @@ function Install-Engine {
     } finally {
         Remove-Item -LiteralPath $extractDir -Recurse -Force -ErrorAction SilentlyContinue
     }
-    return (Test-Path -LiteralPath $exe -PathType Leaf)
+    if (Test-Path -LiteralPath $exe -PathType Leaf) {
+        Set-Content -LiteralPath (Join-Path $RootDir "bin\.tela-version") -Value $EngineVersion -Encoding ASCII
+        return $true
+    }
+    return $false
 }
 
 function Test-Python([string]$Exe) {
