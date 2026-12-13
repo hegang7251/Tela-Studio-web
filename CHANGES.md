@@ -75,3 +75,5 @@
   person swap, button-by-button guide, AI prompt setup) with flow diagrams.
 - README homepages now lead with a beginner-tutorial banner linking
   docs/新手教程.md, upstream attribution, and Releases downloads.
+- Tutorial expanded with all module modes (swap x3, video x5 + storyboard
+  variants, image x2, upscale x3) and a beginner mode-selection guide.
