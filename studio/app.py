@@ -2322,6 +2322,32 @@ class TaskManager:
         env: dict[str, str] | None = None,
         capture_tela_hud: bool = False,
     ) -> int:
+        rc = self._run_cmd_once(cmd, cwd=cwd, env=env, capture_tela_hud=capture_tela_hud)
+        # GBK/CP936 fallback: tela's Unicode preview/loading HUD can throw
+        # ERROR_NO_UNICODE_TRANSLATION on Chinese Windows despite console and
+        # manifest UTF-8 settings. Retry once without preview so the render
+        # itself can proceed (only the live HUD is lost).
+        if (
+            rc != 0
+            and os.name == "nt"
+            and "--preview" in cmd
+            and "no mapping for the unicode character" in self.last_tela_error().lower()
+        ):
+            retry_cmd = list(cmd)
+            idx = retry_cmd.index("--preview")
+            if idx + 1 < len(retry_cmd):
+                retry_cmd[idx + 1] = "off"
+            self.log("检测到 GBK 编码兼容错误，自动关闭预览 HUD 重试一次...")
+            rc = self._run_cmd_once(retry_cmd, cwd=cwd, env=env, capture_tela_hud=False)
+        return rc
+
+    def _run_cmd_once(
+        self,
+        cmd: list[str],
+        cwd: Path | None = None,
+        env: dict[str, str] | None = None,
+        capture_tela_hud: bool = False,
+    ) -> int:
         if self.cancel_flag:
             raise RuntimeError("任务已取消")
         work_cwd = cwd or BIN_DIR

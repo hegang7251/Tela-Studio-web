@@ -49,3 +49,5 @@
 - Write bin/tela.exe.manifest declaring activeCodePage UTF-8 so the engine
   process ANSI code page is UTF-8 instead of GBK, fixing the Unicode
   loading-bar crash at its root.
+- If a tela render dies with the GBK Unicode-mapping error, automatically
+  retry once with --preview off (live HUD lost, render proceeds).
