@@ -1,5 +1,15 @@
 > **一键安装版**：克隆后双击 `一键安装并启动.bat` 即可，详见 [README-一键安装.md](./README-一键安装.md)。
 
+> ## 📖 新手先看这里
+>
+> **👉 [新手教程：文生视频 / 图生视频 / 视频换人，一步一步来](docs/新手教程.md)**
+>
+> 本仓库只是针对 tela 项目的一键启动、自动更新和自动下载模型的脚本打包，不是原版软件。
+> 原版请到上游项目下载：界面 https://github.com/panxxpan/Tela-H3-Studio ，
+> 引擎 https://github.com/sfumato-ai/tela 。
+> 下载安装包：[Releases](https://github.com/hegang7251/Tela-Studio-web/releases)（Windows / Linux / macOS / Docker）
+
+
 # Tela Studio v0.4.12
 
 [![多语言支持 / Language Support: English · 简体中文 · 繁體中文](https://img.shields.io/badge/Language-EN%20%7C%20%E7%AE%80%E4%BD%93%20%7C%20%E7%B9%81%E9%AB%94-blue)](#多语言支持--language-support)

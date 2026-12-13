@@ -73,3 +73,5 @@
   professional prompt out, then generate).
 - Added docs/新手教程.md beginner tutorial (text-to-video, image-to-video,
   person swap, button-by-button guide, AI prompt setup) with flow diagrams.
+- README homepages now lead with a beginner-tutorial banner linking
+  docs/新手教程.md, upstream attribution, and Releases downloads.
