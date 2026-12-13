@@ -8,6 +8,7 @@
 > 原版请到上游项目下载：界面 https://github.com/panxxpan/Tela-H3-Studio ，
 > 引擎 https://github.com/sfumato-ai/tela 。
 > 下载安装包：[Releases](https://github.com/hegang7251/Tela-Studio-web/releases)（Windows / Linux / macOS / Docker）
+> 版权与许可说明见 [NOTICE.md](NOTICE.md)，改动记录见 [CHANGES.md](CHANGES.md)。
 
 
 # Tela Studio v0.4.12

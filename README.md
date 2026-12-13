@@ -8,6 +8,7 @@
 > 原版请到上游项目下载：界面 https://github.com/panxxpan/Tela-H3-Studio ，
 > 引擎 https://github.com/sfumato-ai/tela 。
 > 下载安装包：[Releases](https://github.com/hegang7251/Tela-Studio-web/releases)（Windows / Linux / macOS / Docker）
+> 版权与许可说明见 [NOTICE.md](NOTICE.md)，改动记录见 [CHANGES.md](CHANGES.md)。
 
 
 [![Language: English | 简体中文 | 繁體中文](https://img.shields.io/badge/Language-EN%20%7C%20%E7%AE%80%E4%BD%93%20%7C%20%E7%B9%81%E9%AB%94-blue)](#language-support--多语言支持)
