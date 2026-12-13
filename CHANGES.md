@@ -63,3 +63,8 @@
 - Added Dockerfile + docker-compose.yml (NVIDIA Container Toolkit, models
   volume defaults to package-local models/); per-platform release packages
   for Windows/Linux/macOS x86_64/macOS arm64/Docker.
+- Fresh installs without ComfyUI now auto-create the standard model layout
+  (diffusion_models/text_encoders/vae/loras/upscale_models/refmods) in the
+  package-local models folder, matching model-manager download categories.
+- README/ATTRIBUTION clarify this is only a one-click start/update/model-
+  download script for tela; originals are at the upstream projects.

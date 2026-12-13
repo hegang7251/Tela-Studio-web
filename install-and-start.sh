@@ -59,7 +59,7 @@ fi
 
 # --- models dir: package-local default ---
 MODELS_DIR="${TELA_MODELS:-$ROOT/models}"
-mkdir -p "$MODELS_DIR"
+mkdir -p "$MODELS_DIR"/diffusion_models "$MODELS_DIR"/text_encoders "$MODELS_DIR"/vae "$MODELS_DIR"/loras "$MODELS_DIR"/upscale_models "$MODELS_DIR"/refmods
 echo "模型目录：$MODELS_DIR"
 export TELA_MODELS="$MODELS_DIR" COMFYUI_MODELS="$MODELS_DIR"
 export PYTHONPATH="$ROOT" TELA_ROOT_DIR="$ROOT" TELA_PORT="$PORT"

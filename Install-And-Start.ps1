@@ -542,6 +542,9 @@ if ((Get-H3ModelScore $ModelsDir) -lt 0) {
         # Default: models live inside the downloaded package folder.
         $ModelsDir = Join-Path $RootDir "models"
         New-Item -ItemType Directory -Force -Path $ModelsDir | Out-Null
+        foreach ($sub in @("diffusion_models","text_encoders","vae","loras","upscale_models","refmods")) {
+            New-Item -ItemType Directory -Force -Path (Join-Path $ModelsDir $sub) | Out-Null
+        }
         Write-Host "未找到 ComfyUI 模型目录，使用安装包默认模型目录：$ModelsDir" -ForegroundColor Yellow
         Write-Host "可在界面「模型管家」下载模型，或用「重置模型路径.bat」改指 ComfyUI 的 models。" -ForegroundColor Yellow
     }

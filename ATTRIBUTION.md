@@ -1,5 +1,10 @@
 # 关于本安装包 / Attribution
 
+> 说明：本仓库只是针对 tela 项目的一键启动、自动更新和自动下载模型的脚本打包，
+> 不是原版软件。原版请到上游项目下载：界面 https://github.com/panxxpan/Tela-H3-Studio ，
+> 引擎 https://github.com/sfumato-ai/tela 。
+
+
 本仓库是为上游开源项目制作的**非官方社区一键安装包**，目的是让用户双击即可安装启动，本身不主张上游项目的任何权利。
 
 This repository is an **unofficial community one-click packaging** created for the upstream open-source projects below. It claims no rights over the upstream projects.

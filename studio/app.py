@@ -2541,6 +2541,23 @@ MCP_SERVER = McpServerManager()
 app = FastAPI(title="Tela Studio", version=STUDIO_VERSION)
 
 
+MODEL_SUBDIRS = ("diffusion_models", "text_encoders", "vae", "loras", "upscale_models", "refmods")
+
+
+def ensure_model_subdirs(models_dir: Path) -> None:
+    """Create the standard model layout (same as upstream/ComfyUI) if missing.
+
+    Fresh installs without ComfyUI get diffusion_models/ text_encoders/ vae/
+    loras/ upscale_models/ refmods/ under the default package models folder,
+    matching where the model manager downloads each category.
+    """
+    try:
+        for sub in MODEL_SUBDIRS:
+            (models_dir / sub).mkdir(parents=True, exist_ok=True)
+    except OSError:
+        pass
+
+
 @app.on_event("startup")
 async def _silence_connection_reset() -> None:
     """Ignore harmless WinError 10054 when the browser drops a connection.
@@ -2564,6 +2581,9 @@ async def _silence_connection_reset() -> None:
             loop_.default_exception_handler(context)
 
     loop.set_exception_handler(_handler)
+    _cfg_dir = str(load_config().get("models_dir") or "").strip()
+    if _cfg_dir:
+        ensure_model_subdirs(Path(_cfg_dir))
 app.mount("/outputs", StaticFiles(directory=str(OUTPUT_DIR)), name="outputs")
 app.mount("/static", StaticFiles(directory=str(STUDIO_DIR / "static")), name="static")
 
@@ -9366,8 +9386,7 @@ def api_setup_comfyui(req: ComfySetupReq) -> dict[str, Any]:
     if not models_dir.is_dir():
         raise HTTPException(status_code=400, detail=f"找不到目录：{models_dir}")
 
-    for sub in ("diffusion_models", "text_encoders", "vae", "loras"):
-        (models_dir / sub).mkdir(parents=True, exist_ok=True)
+    ensure_model_subdirs(models_dir)
 
     # Read-only ComfyUI scan (#16): do NOT mutate ComfyUI folders with hardlinks; pass nested paths directly to tela.
     set_persistent_env_models(str(models_dir))
@@ -9399,8 +9418,7 @@ def api_setup_newbie(req: NewbieSetupReq) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail="请选择模型存放文件夹路径")
     models_dir = Path(raw)
     try:
-        for sub in ("diffusion_models", "text_encoders", "vae", "loras"):
-            (models_dir / sub).mkdir(parents=True, exist_ok=True)
+        ensure_model_subdirs(models_dir)
     except OSError as exc:
         raise HTTPException(status_code=400, detail=f"无法创建目录 {models_dir}：{exc}") from exc
 
@@ -9430,8 +9448,7 @@ def api_save_settings(req: SettingsReq) -> dict[str, Any]:
         prev_mdir = str(cfg.get("models_dir") or "").strip()
         if str(mdir) != prev_mdir or not mdir.is_dir():
             try:
-                for sub in ("diffusion_models", "text_encoders", "vae", "loras", "refmods"):
-                    (mdir / sub).mkdir(parents=True, exist_ok=True)
+                ensure_model_subdirs(mdir)
             except OSError as exc:
                 raise HTTPException(status_code=400, detail=f"无法创建或访问模型目录 {mdir}：{exc}") from exc
         set_persistent_env_models(str(mdir))
@@ -10427,8 +10444,7 @@ def api_download_bundle(req: DownloadBundleReq) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail="请先选择模型存放目录")
     models_dir = Path(raw)
     try:
-        for sub in ("diffusion_models", "text_encoders", "vae", "loras"):
-            (models_dir / sub).mkdir(parents=True, exist_ok=True)
+        ensure_model_subdirs(models_dir)
     except OSError as exc:
         raise HTTPException(status_code=400, detail=f"无法创建目录 {models_dir}：{exc}") from exc
 
