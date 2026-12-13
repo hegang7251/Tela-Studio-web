@@ -68,3 +68,6 @@
   package-local models folder, matching model-manager download categories.
 - README/ATTRIBUTION clarify this is only a one-click start/update/model-
   download script for tela; originals are at the upstream projects.
+- Beginner video/image prompt boxes now explicitly guide plain-language
+  input; AI button relabelled "大白话 → 专业提示词" (plain talk in,
+  professional prompt out, then generate).
