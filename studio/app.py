@@ -2318,6 +2318,13 @@ class TaskManager:
                     merged_env[k] = v
 
         exec_cmd, staged_files = _stage_tela_cmd_for_windows(cmd)
+        if os.name == "nt" and exec_cmd and str(exec_cmd[0]).lower().endswith("tela.exe"):
+            # CREATE_NO_WINDOW children may not inherit the parent console
+            # code page; tela.exe's Unicode loading bar then crashes under
+            # GBK/CP936. Run it inside a hidden cmd console switched to
+            # UTF-8 first so the engine inherits code page 65001.
+            inner = subprocess.list2cmdline([str(c) for c in exec_cmd])
+            exec_cmd = ["cmd.exe", "/d", "/c", f"chcp 65001>nul && {inner}"]
         creationflags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
         try:
             if capture_tela_hud:

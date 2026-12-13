@@ -37,3 +37,5 @@
   startup and launcher so tela.exe Unicode loading bar no longer throws
   "No mapping for the Unicode character exists in the target multi-byte
   code page" during renders.
+- Also wrap tela.exe renders in a hidden UTF-8 (chcp 65001) cmd console,
+  since CREATE_NO_WINDOW children may not inherit the parent code page.
