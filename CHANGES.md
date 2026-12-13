@@ -10,7 +10,7 @@
 - Extended `.gitignore` for downloaded engine/Python/runtime files.
 - Upstream code, license, and documentation are otherwise unchanged.
 - Installer now reuses an already-downloaded tela engine found in common
-  locations (e.g. `D:\AI\tela-windows-x86_64`) instead of re-downloading.
+  locations (e.g. 已下载的 tela 引擎文件夹) instead of re-downloading.
 - Model scanning now covers the full ComfyUI models tree: alias folders
   (`unet`, `checkpoints`, `diffusers` as diffusion models; `clip` as text
   encoders; `vae_approx` as VAE), nested subfolders, files in the models
@@ -55,3 +55,8 @@
   bin/tela.exe and upgrades it automatically.
 - Engine of unknown version is re-downloaded once and stamped with
   bin/.tela-version so the installed engine version is always known.
+- Public-release prep: scrubbed personal hardware/directory info; launcher
+  auto-checks upstream latest engine version (no hardcoded version);
+  default models dir is the package-local models/ folder; added
+  install-and-start.sh (Linux/macOS), ATTRIBUTION.md, and a GitHub Actions
+  release workflow building cross-platform packages.

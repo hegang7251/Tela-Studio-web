@@ -14,7 +14,23 @@ $env:PYTHONIOENCODING = "utf-8"
 $RootDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $LauncherConfigFile = Join-Path $RootDir "tela_launcher_config.json"
 $ResetPaths = $args -contains "/reset" -or $args -contains "-reset"
+# Engine version is resolved at runtime from the upstream latest release;
+# this is only an offline fallback.
 $EngineVersion = "v0.5.20"
+function Resolve-LatestEngineVersion {
+    try {
+        $rel = Invoke-RestMethod -UseBasicParsing -TimeoutSec 15 `
+            -Uri "https://api.github.com/repos/sfumato-ai/tela/releases/latest" `
+            -Headers @{ "User-Agent" = "Tela-Studio-one-click" }
+        if ($rel.tag_name -match "^v\d+\.\d+\.\d+") {
+            Write-Host "上游 tela 引擎最新版：$($rel.tag_name)" -ForegroundColor Cyan
+            return $rel.tag_name
+        }
+    } catch {
+        Write-Host "无法查询上游最新版（网络问题），使用内置版本 $EngineVersion。" -ForegroundColor Yellow
+    }
+    return $EngineVersion
+}
 
 function Write-Step([string]$Text) {
     Write-Host ""
@@ -225,7 +241,7 @@ function Copy-EngineFrom([string]$EngineRoot) {
 
 function Find-ExistingEngine {
     # Look for a tela engine the user already downloaded, e.g.
-    # D:\AI\tela-windows-x86_64\bin\tela.exe, before downloading anything.
+    # <some folder>\tela-windows-x86_64\bin\tela.exe, before downloading.
     $candidates = New-Object System.Collections.Generic.List[string]
     $parent = Split-Path -Parent $RootDir
     if ($parent -and (Test-Path -LiteralPath $parent -PathType Container)) {
@@ -497,6 +513,7 @@ Write-Host "  Tela Studio 一键安装并启动（不启动 ComfyUI，只读取�
 Write-Host "============================================================" -ForegroundColor Cyan
 
 Update-FromGitHub
+$EngineVersion = Resolve-LatestEngineVersion
 
 if (-not (Install-Engine)) {
     Write-Host "tela 引擎准备失败，已停止。" -ForegroundColor Red
@@ -513,13 +530,21 @@ if (-not $ResetPaths -and (Test-Path -LiteralPath $LauncherConfigFile -PathType 
 }
 if ((Get-H3ModelScore $ModelsDir) -lt 0) { $ModelsDir = Find-ComfyModels }
 if ((Get-H3ModelScore $ModelsDir) -lt 0) {
-    Write-Step "请选择 ComfyUI 文件夹（或直接选 ComfyUI\models 文件夹）"
-    $picked = Pick-Folder "选择 ComfyUI 文件夹或 ComfyUI\models 文件夹" (Split-Path -Parent $RootDir)
-    if (-not $picked) {
-        Write-Host "已取消。" -ForegroundColor Yellow
-        Pause-Exit 1
+    if ($ResetPaths) {
+        Write-Step "请选择 ComfyUI 文件夹（或直接选 ComfyUI\models 文件夹）"
+        $picked = Pick-Folder "选择 ComfyUI 文件夹或 ComfyUI\models 文件夹" (Split-Path -Parent $RootDir)
+        if (-not $picked) {
+            Write-Host "已取消。" -ForegroundColor Yellow
+            Pause-Exit 1
+        }
+        $ModelsDir = Resolve-ModelsDir $picked
+    } else {
+        # Default: models live inside the downloaded package folder.
+        $ModelsDir = Join-Path $RootDir "models"
+        New-Item -ItemType Directory -Force -Path $ModelsDir | Out-Null
+        Write-Host "未找到 ComfyUI 模型目录，使用安装包默认模型目录：$ModelsDir" -ForegroundColor Yellow
+        Write-Host "可在界面「模型管家」下载模型，或用「重置模型路径.bat」改指 ComfyUI 的 models。" -ForegroundColor Yellow
     }
-    $ModelsDir = Resolve-ModelsDir $picked
 }
 if (-not (Test-Path -LiteralPath $ModelsDir -PathType Container)) {
     Write-Host "找不到模型目录：$ModelsDir" -ForegroundColor Red
