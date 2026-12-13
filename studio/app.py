@@ -2483,6 +2483,31 @@ QUEUE_CTRL = BatchQueueController(
 )
 MCP_SERVER = McpServerManager()
 app = FastAPI(title="Tela Studio", version=STUDIO_VERSION)
+
+
+@app.on_event("startup")
+async def _silence_connection_reset() -> None:
+    """Ignore harmless WinError 10054 when the browser drops a connection.
+
+    On Windows asyncio's proactor logs a full ConnectionResetError traceback
+    whenever a client closes a socket abruptly (refresh, tab close, preview
+    stream end). It does not affect the server; keep the console clean.
+    """
+    import asyncio
+
+    loop = asyncio.get_running_loop()
+    default_handler = loop.get_exception_handler()
+
+    def _handler(loop_, context):
+        exc = context.get("exception")
+        if isinstance(exc, ConnectionResetError):
+            return
+        if default_handler is not None:
+            default_handler(loop_, context)
+        else:
+            loop_.default_exception_handler(context)
+
+    loop.set_exception_handler(_handler)
 app.mount("/outputs", StaticFiles(directory=str(OUTPUT_DIR)), name="outputs")
 app.mount("/static", StaticFiles(directory=str(STUDIO_DIR / "static")), name="static")
 

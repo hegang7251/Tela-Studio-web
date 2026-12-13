@@ -44,3 +44,5 @@
   work behind proxy software where direct github.com access fails.
 - Auto-update now fetches and resets to origin/main instead of merging, so
   locally overwritten tracked files no longer block updates.
+- Silence harmless Windows ConnectionResetError (WinError 10054) tracebacks
+  when the browser drops a connection.
