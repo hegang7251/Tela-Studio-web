@@ -14,7 +14,7 @@ $env:PYTHONIOENCODING = "utf-8"
 $RootDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $LauncherConfigFile = Join-Path $RootDir "tela_launcher_config.json"
 $ResetPaths = $args -contains "/reset" -or $args -contains "-reset"
-$EngineVersion = "v0.5.19"
+$EngineVersion = "v0.5.20"
 
 function Write-Step([string]$Text) {
     Write-Host ""
@@ -257,14 +257,39 @@ function Find-ExistingEngine {
     return ""
 }
 
+function Get-EngineVersion([string]$Exe) {
+    foreach ($arg in @("--version", "version", "doctor")) {
+        try {
+            $out = & $Exe $arg 2>&1 | Out-String
+            if ($out -match "v?(0\.5\.\d+)") { return [version]$Matches[1] }
+        } catch {}
+    }
+    return $null
+}
+
 function Install-Engine {
     $exe = Join-Path $RootDir "bin\tela.exe"
-    if (Test-Path -LiteralPath $exe -PathType Leaf) { return $true }
+    if (Test-Path -LiteralPath $exe -PathType Leaf) {
+        $cur = Get-EngineVersion $exe
+        $want = [version]($EngineVersion.TrimStart("v"))
+        if (-not $cur) {
+            Write-Host "tela 引擎已存在（版本未知），直接使用。" -ForegroundColor Green
+            return $true
+        }
+        if ($cur -ge $want) {
+            Write-Host "tela 引擎版本 v$cur，已是最新。" -ForegroundColor Green
+            return $true
+        }
+        Write-Host "tela 引擎当前 v$cur，正在升级到 $EngineVersion..." -ForegroundColor Yellow
+        # fall through to download; existing-engine reuse is skipped below
+        $script:SkipEngineReuse = $true
+    }
     if (Test-Path -LiteralPath (Join-Path $RootDir "bin") -PathType Container) {
         Write-Host "检测到 bin 文件夹为空/引擎缺失，正在自动修复（下载官方 tela 引擎）..." -ForegroundColor Yellow
     }
 
-    $existing = Find-ExistingEngine
+    $existing = ""
+    if (-not $script:SkipEngineReuse) { $existing = Find-ExistingEngine }
     if ($existing) {
         Write-Step "找到你已经下载好的 tela 引擎：$existing"
         Write-Host "直接复用，不再重新下载。"

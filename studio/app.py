@@ -104,7 +104,7 @@ from studio.mcp_server import (
 
 STUDIO_VERSION = "0.4.12"
 RECOMMENDED_TELA_VERSION = "0.5.1"
-BEST_TELA_VERSION = "0.5.19"
+BEST_TELA_VERSION = "0.5.20"
 os.environ.setdefault("CUDA_DEVICE_ORDER", "PCI_BUS_ID")
 
 

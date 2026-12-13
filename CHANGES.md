@@ -51,3 +51,5 @@
   loading-bar crash at its root.
 - If a tela render dies with the GBK Unicode-mapping error, automatically
   retry once with --preview off (live HUD lost, render proceeds).
+- Bump tela engine to v0.5.20 (latest upstream); launcher detects an older
+  bin/tela.exe and upgrades it automatically.
