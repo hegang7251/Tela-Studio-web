@@ -60,3 +60,6 @@
   default models dir is the package-local models/ folder; added
   install-and-start.sh (Linux/macOS), ATTRIBUTION.md, and a GitHub Actions
   release workflow building cross-platform packages.
+- Added Dockerfile + docker-compose.yml (NVIDIA Container Toolkit, models
+  volume defaults to package-local models/); per-platform release packages
+  for Windows/Linux/macOS x86_64/macOS arm64/Docker.

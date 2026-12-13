@@ -1,0 +1,28 @@
+# Tela Studio Docker (unofficial community packaging)
+# Upstream: https://github.com/panxxpan/Tela-H3-Studio / https://github.com/sfumato-ai/tela
+# Usage: docker compose up -d --build   then open http://127.0.0.1:17860/
+# Requires NVIDIA GPU + NVIDIA Container Toolkit.
+# Models default to ./models next to this file; point the volume at an
+# existing ComfyUI models folder if you prefer reusing it.
+services:
+  tela-studio:
+    build: .
+    image: tela-studio-one-click:latest
+    container_name: tela-studio
+    restart: unless-stopped
+    ports:
+      - "17860:17860"
+    volumes:
+      - ./models:/app/models
+      - ./outputs:/app/outputs
+    environment:
+      - TELA_MODELS=/app/models
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=compute,utility,video
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
