@@ -4565,5 +4565,15 @@
   "本地模型先在 LM Studio / Ollama 里加载并启动服务，再点上面按钮自动填地址并拉取模型列表，API Key 留空；模型名要选本地实际加载的那个，看片/识别需视觉模型。显存 12G 左右：先做 AI 识别/写词，卸载本地模型后再渲染，避免和渲染抢显存。其他云端或本地服务点「自定义 OpenAI 兼容接口」，自由填 Base URL、API Key（本地可留空）和模型名，拉取选模型、测试连通性后保存。": "Load and start the model in LM Studio / Ollama first, then click a preset above to fill the address and fetch the model list; leave the API key blank. Pick the model actually loaded locally; media analysis needs a vision model. On ~12GB VRAM, run AI analysis/writing first and unload the local model before rendering. For any other cloud or local service, click Custom OpenAI-compatible API and fill in Base URL, API key (blank for local) and model name, fetch and pick a model, test the connection, then save.",
   "已填入本地地址，正在拉取模型列表…": "Local address filled in, fetching the model list…",
   "自定义 OpenAI 兼容接口": "Custom OpenAI-compatible API",
-  "自定义接口：填 Base URL、API Key（本地可留空）和模型名，点拉取选模型，测试连通性后保存设置。": "Custom API: fill in Base URL, API key (blank for local) and model name, fetch and pick a model, test the connection, then save settings."
+  "自定义接口：填 Base URL、API Key（本地可留空）和模型名，点拉取选模型，测试连通性后保存设置。": "Custom API: fill in Base URL, API key (blank for local) and model name, fetch and pick a model, test the connection, then save settings.",
+  "LocModel（127.0.0.1:8686）": "LocModel (127.0.0.1:8686)",
+  "已保存的模型：": "Saved models:",
+  "名称，如 LocModel 视觉": "Name, e.g. LocModel Vision",
+  "添加/保存为模型并使用": "Add/save as model and use it",
+  "添加后立即保存并切换为当前使用，AI 识别/写词马上用新配置，不用再点保存设置。只改上面三格不添加、也不保存的话，识别仍用旧配置。": "Adding saves immediately and switches to it; AI analysis/writing uses the new config right away. Editing the three fields without adding or saving leaves analysis on the old config.",
+  "暂无已保存模型，填好上面三格后点添加。": "No saved models yet. Fill in the three fields above and add one.",
+  "当前使用": "In use",
+  "已添加并切换为当前模型，AI 识别/写词立即使用新配置。": "Added and switched to this model; AI analysis/writing now uses it.",
+  "已切换当前模型，AI 识别/写词立即使用新配置。": "Switched model; AI analysis/writing now uses the new config.",
+  "测试用的是表单里的值，点「添加/保存为模型并使用」或保存设置后识别才会用它。": "The test used the form values; add/save the model or save settings before analysis will use it."
 }

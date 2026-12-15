@@ -4074,6 +4074,7 @@
             <span style="font-size:12px;color:var(--ink-2);">添加本地大模型：</span>
             <button type="button" class="btn btn-sm" onclick="applyLlmPreset('http://127.0.0.1:1234/v1')">LM Studio（127.0.0.1:1234）</button>
             <button type="button" class="btn btn-sm" onclick="applyLlmPreset('http://127.0.0.1:11434/v1')">Ollama（127.0.0.1:11434）</button>
+            <button type="button" class="btn btn-sm" onclick="applyLlmPreset('http://127.0.0.1:8686/v1')">LocModel（127.0.0.1:8686）</button>
             <button type="button" class="btn btn-sm" onclick="applyLlmCustom()">自定义 OpenAI 兼容接口</button>
           </div>
           <div class="sub">本地模型先在 LM Studio / Ollama 里加载并启动服务，再点上面按钮自动填地址并拉取模型列表，API Key 留空；模型名要选本地实际加载的那个，看片/识别需视觉模型。显存 12G 左右：先做 AI 识别/写词，卸载本地模型后再渲染，避免和渲染抢显存。其他云端或本地服务点「自定义 OpenAI 兼容接口」，自由填 Base URL、API Key（本地可留空）和模型名，拉取选模型、测试连通性后保存。</div>
@@ -4093,6 +4094,15 @@
             <button class="btn btn-sm btn-blue" onclick="testLlmConn(this)">测试连通性</button>
           </div>
           <div class="sub" id="cfgLlmStatus"></div>
+          <div style="border-top:1px solid var(--line,#ddd);padding-top:8px;display:flex;flex-direction:column;gap:6px;">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span style="font-size:12px;color:var(--ink-2);">已保存的模型：</span>
+              <input type="text" id="cfgLlmProfileName" placeholder="名称，如 LocModel 视觉" style="flex:1;min-width:140px;" />
+              <button type="button" class="btn btn-sm" onclick="addLlmProfile()">添加/保存为模型并使用</button>
+            </div>
+            <div id="cfgLlmProfiles" style="display:flex;flex-direction:column;gap:4px;"></div>
+            <div class="sub">添加后立即保存并切换为当前使用，AI 识别/写词马上用新配置，不用再点保存设置。只改上面三格不添加、也不保存的话，识别仍用旧配置。</div>
+          </div>
         </div>
         <div class="cfg-section">
           <div class="lbl" style="margin:0;"><span>FFmpeg 音视频组件与系统环境变量</span></div>
@@ -12859,6 +12869,7 @@ function fillSettingsModal() {
   document.getElementById('cfgLlmModel').value = c.llm_model || '';
   document.getElementById('cfgLlmAuto').checked = c.llm_auto_analyze !== false;
   document.getElementById('cfgLlmStatus').textContent = '';
+  loadLlmProfiles();
   const autoUpdEl = document.getElementById('cfgAutoCheckUpdate');
   if (autoUpdEl) autoUpdEl.checked = c.auto_check_update !== false;
   const mirrorEl = document.getElementById('cfgUpdateMirror');
@@ -12973,9 +12984,71 @@ function applyLlmPreset(baseUrl) {
 
 function applyLlmCustom() {
   const base = document.getElementById('cfgLlmBase');
-  if (['http://127.0.0.1:1234/v1', 'http://127.0.0.1:11434/v1'].includes(base.value.trim())) base.value = '';
+  if (['http://127.0.0.1:1234/v1', 'http://127.0.0.1:11434/v1', 'http://127.0.0.1:8686/v1'].includes(base.value.trim())) base.value = '';
   document.getElementById('cfgLlmStatus').textContent = '自定义接口：填 Base URL、API Key（本地可留空）和模型名，点拉取选模型，测试连通性后保存设置。';
   base.focus();
+}
+
+async function loadLlmProfiles() {
+  const box = document.getElementById('cfgLlmProfiles');
+  if (!box) return;
+  try {
+    const res = await apiJson('/api/llm/profiles');
+    renderLlmProfiles(res);
+  } catch (err) { box.textContent = err.message; }
+}
+
+function renderLlmProfiles(res) {
+  const box = document.getElementById('cfgLlmProfiles');
+  if (!box) return;
+  const profiles = res.profiles || [];
+  if (!profiles.length) { box.innerHTML = '<div class="sub">暂无已保存模型，填好上面三格后点添加。</div>'; return; }
+  box.innerHTML = profiles.map(pr => {
+    const active = pr.id === res.active_id;
+    return `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;">
+      <span style="flex:1;min-width:160px;">${active ? '● ' : ''}${esc(pr.name)} · ${esc(pr.llm_model)} · ${esc(pr.llm_api_base)}</span>
+      ${active ? '<span>当前使用</span>' : `<button type="button" class="btn btn-sm" onclick="activateLlmProfile('${pr.id}')">使用</button>`}
+      <button type="button" class="btn btn-sm" onclick="deleteLlmProfile('${pr.id}')">删除</button>
+    </div>`;
+  }).join('');
+}
+
+async function addLlmProfile() {
+  try {
+    const res = await apiJson('/api/llm/profiles', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: document.getElementById('cfgLlmProfileName').value.trim(),
+        llm_api_base: document.getElementById('cfgLlmBase').value.trim(),
+        llm_api_key: document.getElementById('cfgLlmKey').value.trim(),
+        llm_model: document.getElementById('cfgLlmModel').value.trim(),
+        activate: true
+      })
+    });
+    renderLlmProfiles(res);
+    document.getElementById('cfgLlmStatus').textContent = '已添加并切换为当前模型，AI 识别/写词立即使用新配置。';
+  } catch (err) { document.getElementById('cfgLlmStatus').textContent = '❌ ' + err.message; }
+}
+
+async function activateLlmProfile(id) {
+  try {
+    const res = await apiJson(`/api/llm/profiles/${id}/activate`, { method: 'POST' });
+    renderLlmProfiles(res);
+    const pr = (res.profiles || []).find(x => x.id === res.active_id);
+    if (pr) {
+      document.getElementById('cfgLlmBase').value = pr.llm_api_base;
+      document.getElementById('cfgLlmModel').value = pr.llm_model;
+      document.getElementById('cfgLlmKey').value = '';
+    }
+    document.getElementById('cfgLlmStatus').textContent = '已切换当前模型，AI 识别/写词立即使用新配置。';
+  } catch (err) { document.getElementById('cfgLlmStatus').textContent = '❌ ' + err.message; }
+}
+
+async function deleteLlmProfile(id) {
+  try {
+    const res = await apiJson(`/api/llm/profiles/${id}`, { method: 'DELETE' });
+    renderLlmProfiles(res);
+  } catch (err) { document.getElementById('cfgLlmStatus').textContent = '❌ ' + err.message; }
 }
 
 async function fetchLlmModels(btn) {
@@ -13004,7 +13077,7 @@ async function testLlmConn(btn) {
         llm_model: document.getElementById('cfgLlmModel').value
       })
     });
-    document.getElementById('cfgLlmStatus').textContent = `✅ 连接成功：${res.model} (${res.latency_ms}ms)`;
+    document.getElementById('cfgLlmStatus').textContent = `✅ 连接成功：${res.model} (${res.latency_ms}ms)。测试用的是表单里的值，点「添加/保存为模型并使用」或保存设置后识别才会用它。`;
   } catch (err) { document.getElementById('cfgLlmStatus').textContent = '❌ ' + err.message; }
   finally { btn.disabled = false; btn.textContent = orig; }
 }

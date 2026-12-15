@@ -9874,6 +9874,15 @@ class LlmModelsReq(BaseModel):
     llm_api_key: str = ""
 
 
+class LlmProfileReq(BaseModel):
+    id: str = ""
+    name: str = ""
+    llm_api_base: str = ""
+    llm_api_key: str = ""
+    llm_model: str = ""
+    activate: bool = True
+
+
 class AnalyzeMediaReq(BaseModel):
     role_image: str = ""
     guide_video: str = ""
@@ -12993,14 +13002,28 @@ def _extract_llm_content(data: dict[str, Any]) -> str:
     choices = data.get("choices") or []
     if not choices:
         return ""
-    msg = choices[0].get("message") or {}
+    choice = choices[0] if isinstance(choices[0], dict) else {}
+    msg = choice.get("message") or choice.get("delta") or {}
     content = msg.get("content")
-    if isinstance(content, str):
+    if isinstance(content, str) and content.strip():
         return content.strip()
     if isinstance(content, list):
-        parts = [str(p.get("text", "")) for p in content if isinstance(p, dict) and p.get("type") == "text"]
-        return "\n".join(parts).strip()
-    return ""
+        parts = [
+            str(part.get("text") or part.get("content") or "")
+            for part in content
+            if isinstance(part, dict) and part.get("type") in ("text", "output_text", None)
+        ]
+        joined = "\n".join(x for x in parts if x).strip()
+        if joined:
+            return joined
+    # Local reasoning models sometimes leave content empty and put the
+    # answer in reasoning_content / reasoning; legacy completions use text.
+    for key in ("reasoning_content", "reasoning"):
+        val = msg.get(key)
+        if isinstance(val, str) and val.strip():
+            return val.strip()
+    text = choice.get("text")
+    return text.strip() if isinstance(text, str) else ""
 
 
 def _parse_llm_json(raw: str) -> dict[str, Any]:
@@ -13649,6 +13672,106 @@ def api_llm_models(req: LlmModelsReq) -> dict[str, Any]:
     return {"ok": True, "models": models[:300]}
 
 
+def _llm_profiles(cfg: dict[str, Any]) -> list[dict[str, Any]]:
+    profiles = cfg.get("llm_profiles")
+    if not isinstance(profiles, list):
+        profiles = []
+    return [x for x in profiles if isinstance(x, dict) and x.get("id")]
+
+
+def _llm_profiles_public(cfg: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "ok": True,
+        "active_id": cfg.get("llm_active_profile") or "",
+        "profiles": [
+            {
+                "id": x.get("id"),
+                "name": x.get("name") or x.get("llm_model") or "未命名模型",
+                "llm_api_base": x.get("llm_api_base") or "",
+                "llm_model": x.get("llm_model") or "",
+                "has_key": bool((x.get("llm_api_key") or "").strip()),
+            }
+            for x in _llm_profiles(cfg)
+        ],
+    }
+
+
+def _llm_activate_profile(cfg: dict[str, Any], profile: dict[str, Any]) -> None:
+    cfg["llm_active_profile"] = profile["id"]
+    cfg["llm_api_base"] = profile.get("llm_api_base") or ""
+    cfg["llm_api_key"] = profile.get("llm_api_key") or ""
+    cfg["llm_model"] = profile.get("llm_model") or ""
+
+
+@app.get("/api/llm/profiles")
+def api_llm_profiles() -> dict[str, Any]:
+    cfg = load_config()
+    if not _llm_profiles(cfg) and (cfg.get("llm_api_base") or "").strip():
+        # Migrate the single existing config into the profile list once.
+        profile = {
+            "id": uuid.uuid4().hex[:12],
+            "name": (cfg.get("llm_model") or "当前配置").strip() or "当前配置",
+            "llm_api_base": cfg.get("llm_api_base") or "",
+            "llm_api_key": cfg.get("llm_api_key") or "",
+            "llm_model": cfg.get("llm_model") or "",
+        }
+        cfg["llm_profiles"] = [profile]
+        cfg["llm_active_profile"] = profile["id"]
+        save_config(cfg)
+    return _llm_profiles_public(cfg)
+
+
+@app.post("/api/llm/profiles")
+def api_llm_profile_save(req: LlmProfileReq) -> dict[str, Any]:
+    cfg = load_config()
+    profiles = _llm_profiles(cfg)
+    base = req.llm_api_base.strip()
+    model = req.llm_model.strip()
+    if not base or not model:
+        raise HTTPException(status_code=400, detail="请填写 Base URL 和模型名后再添加。")
+    profile = next((x for x in profiles if x.get("id") == req.id), None) if req.id else None
+    if profile is None:
+        profile = {"id": uuid.uuid4().hex[:12]}
+        profiles.append(profile)
+    profile["name"] = req.name.strip() or model
+    profile["llm_api_base"] = base
+    if req.llm_api_key.strip():
+        profile["llm_api_key"] = req.llm_api_key.strip()
+    elif "llm_api_key" not in profile:
+        profile["llm_api_key"] = ""
+    profile["llm_model"] = model
+    cfg["llm_profiles"] = profiles
+    if req.activate:
+        _llm_activate_profile(cfg, profile)
+    save_config(cfg)
+    return _llm_profiles_public(cfg)
+
+
+@app.post("/api/llm/profiles/{profile_id}/activate")
+def api_llm_profile_activate(profile_id: str) -> dict[str, Any]:
+    cfg = load_config()
+    profile = next((x for x in _llm_profiles(cfg) if x.get("id") == profile_id), None)
+    if profile is None:
+        raise HTTPException(status_code=404, detail="找不到这个模型配置。")
+    _llm_activate_profile(cfg, profile)
+    save_config(cfg)
+    return _llm_profiles_public(cfg)
+
+
+@app.delete("/api/llm/profiles/{profile_id}")
+def api_llm_profile_delete(profile_id: str) -> dict[str, Any]:
+    cfg = load_config()
+    profiles = [x for x in _llm_profiles(cfg) if x.get("id") != profile_id]
+    cfg["llm_profiles"] = profiles
+    if cfg.get("llm_active_profile") == profile_id:
+        if profiles:
+            _llm_activate_profile(cfg, profiles[0])
+        else:
+            cfg["llm_active_profile"] = ""
+    save_config(cfg)
+    return _llm_profiles_public(cfg)
+
+
 @app.post("/api/analyze-media")
 def api_analyze_media(req: AnalyzeMediaReq) -> dict[str, Any]:
     cfg = load_config()
@@ -13709,7 +13832,8 @@ def api_analyze_media(req: AnalyzeMediaReq) -> dict[str, Any]:
                     {"role": "user", "content": user_content},
                 ],
                 "temperature": 0.2,
-                "max_tokens": 1200,
+                "max_tokens": 2048,
+                "stream": False,
             },
             timeout=60,
         )
@@ -13720,11 +13844,27 @@ def api_analyze_media(req: AnalyzeMediaReq) -> dict[str, Any]:
     if not resp.ok:
         raise _vision_error(resp, model_name)
 
-    raw_text = _extract_llm_content(resp.json())
+    try:
+        resp_data = resp.json()
+    except Exception as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=f"模型「{model_name}」返回的不是有效 JSON（可能是流式输出）：{resp.text[:200].strip()}",
+        ) from exc
+    raw_text = _extract_llm_content(resp_data)
+    if not raw_text:
+        raise HTTPException(
+            status_code=502,
+            detail=f"模型「{model_name}」返回了空内容（finish_reason={((resp_data.get('choices') or [{}])[0] or {}).get('finish_reason')}），"
+            "可能是纯文本模型不支持看图，或推理占满了输出额度。请换视觉模型重试。",
+        )
     try:
         parsed = _parse_llm_json(raw_text)
     except Exception as exc:
-        raise HTTPException(status_code=502, detail="模型返回内容不是有效 JSON，请重试或更换视觉模型。") from exc
+        raise HTTPException(
+            status_code=502,
+            detail=f"模型「{model_name}」返回内容不是有效 JSON：{raw_text[:200]}",
+        ) from exc
 
     if has_role:
         char_type = str(parsed.get("char_type") or "").strip().lower()

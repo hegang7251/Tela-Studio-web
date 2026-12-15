@@ -124,3 +124,15 @@
   is used as-is (marker read before probing, probe result stamped back),
   and an unprobeable engine no longer triggers a several-hundred-MB
   re-download; pip installs only missing deps (no -U full upgrade).
+- AI analysis fixes + saved model profiles: connectivity test used the
+  unsaved form values while analysis used the saved config, so changing
+  the model and testing OK still analyzed with the old model. Settings
+  now warns about this after a successful test, and a new saved-models
+  list (add/delete/switch, persisted in studio_config.json as
+  llm_profiles + llm_active_profile, synced to llm_api_base/key/model)
+  saves and activates immediately so analysis/writing use the new config
+  at once. LocModel (127.0.0.1:8686) preset added. Analysis response
+  handling is more compatible with local servers (explicit stream:false,
+  larger max_tokens for reasoning models, reasoning_content/output_text/
+  legacy text extraction) and errors now name the model and include the
+  server's raw reply instead of a generic failure.
