@@ -6,6 +6,37 @@
 
 ---
 
+## v0.4.14（2026-12-13）
+
+### 精确修复「5 秒参考视频生成变 4 秒」截短问题与全链路真随机种子
+- **修复 5 秒参考视频截短为 4 秒（`studio/app.py`、`studio/static/index.html`）**：
+  - 将 `SwapGenReq.start_sec`、MCP `run_swap` 及换人新手/专业 UI 默认「试片起始秒」由 `4.0` 统一改为 **`0`**，并在上传换人参考视频时对 `<= 5.5s` 自动归零、对更长视频自动钳制保证至少剩余 5 秒片源。
+  - 将换人 `preview_5s` 的 FFmpeg 截取参数由 `-t 5.1`（产出 122–123 帧导致被 MiniMax-H3 的 `17k + 5` 网格向下截成 `107 帧 = 4.46s`）改为精确 `-frames:v 124 -t 5.18`。
+  - 新增 `_calc_h3_tail_pad_frames()`、`_pad_video_tail_frames()` 与 `_trim_video_to_exact_frames()`：在视频换人（兼容不柔化与头部/全身柔化）和视频局部重绘 Inpaint（含视频底板与视频遮罩、保留非 24fps 原帧率）执行前自动对不足 `17k + 5` 的片段（如 `5.00s / 120 帧`）克隆尾帧临时补齐 `+4 帧` 至 `124 帧` 防引擎截断，渲染完成后原子裁回精确原帧数 `120 帧 (5.00s)` 并按真实探测时长写回 `.meta.json`。
+- **全链路 OS CSPRNG 真随机种子（`studio/task_queue.py`、`studio/app.py`、`studio/static/index.html`、`locales/*.json`）**：
+  - 移除视频换人新手/专业模式、`SwapGenReq` 与 MCP `run_swap` 中的硬编码固定种子 `1489`（统一默认 `-1` 随机），并统一界面文案 `随机种子 (-1随机)`。
+  - 基于 Python `secrets`（操作系统 CSPRNG）重写连拍落种并在入队与全部四个 Worker（生图 / 视频 / 换人 / 独立超分，修复 SeedVR2 `-1` 时漏传 `:seed=` 且保证 RelayVSR 不传无效 `:seed=`）及故事板 `shots` 逐镜中落成互不重复的正整数种子；舞台信息栏与 `.meta.json` 展示实际 `seed`，同时 `params.seed` 保留原始 `-1` 确保复用参数不锁死。
+- **验证覆盖**：
+  - 完成 `SeedAndFiveSecondDurationFixTests`（含本机 FFmpeg 9.0.2 `120f → 124f → 120f` 与柔化滤镜实测）、150/150 项 Python 单元测试、16/16 项 Node UI 测试、0 缺失三语词库审计及 Chrome 无头截图验收。
+
+---
+
+## v0.4.13（2026-12-12）
+
+### 全面适配 `sfumato-ai/tela v0.5.20`、独立 SelfLift 潜空间二采层（`3D-Conv v1` / `LMS v0.1`）与先二采后超分自动两段接力
+- **上游 `tela v0.5.20` 能力全量对接（`studio/app.py`、`studio/model_registry.py`）**：
+  - 版本同步为 **`STUDIO_VERSION = "0.4.13"`**、**`BEST_TELA_VERSION = "0.5.20"`**，自动识别并保留 `tela doctor --json` 能力矩阵（`relayvsr_x4`、`latent_upscaler`、`selflift`、`controlnet`、`dial`、`ref_match_max`、`ref_prompt_only`、`spark_reblock_reuse`、`turing_sm75`、`shots_upscaler_fixed`）。
+  - 在 `v0.5.20+` 上放开 Turing（`sm_75`）显卡运行并严格将 `--quant attn=fp8` 门禁在 Ada+（`sm_89+`）；新增 **RelayVSR ×4**（专用 ×4 Flash VAE 头部校验）、**Fun ControlNet-Union v2**（`--controlnet` + `--control`、头部张量校验与 NVFP4/Remake/StepCache 互斥拦截）、**特征方向向量（`--dial`）** 多条挂载与 `:hold` 锁定、`--ref` 的 `:match` / `:max` / `:prompt` 修饰符、`--spark-reblock-reuse`、解除 `v0.5.20+` 故事板 `--shots --upscaler` 限制，并为全部新参数补齐 Windows 中文非 ASCII 路径临时中转。
+- **独立 SelfLift 潜空间二采层与两段顺序接力执行链路**：
+  - 拆分 **`H3 3D-Conv v1`**（`latent_upscaler_3d_conv`）与 **`H3 LMS v0.1`**（`latent_upscaler_lms_v01`）为独立的选型、下载包与本地扫描变体（二选一不可互串）。
+  - 在专业模式视频生成（`05 → 06`）、视频换人（`04 → 05`）将**潜空间二采（SelfLift）**独立成严格位于像素超分前的默认关闭层级，并在新手模式视频/换人同步开放默认关闭下拉入口；支持按流派步数自动拆分 `S1+S2`（`4→3+1`、`6→4+2`、`8→6+2`、`15→10+5`、`25→17+8`），模式选项清晰标注为 `split（换模型二采）`、`refine（同模型二采）`、`upscale_only（纯放大）`。
+  - 同时开启潜空间二采与像素超分时，编译与执行层自动拆分为**两段接力命令**（`阶段 1/2：一采 + 潜空间二采 → _stage2_tmp.mp4` 释放显存 → `阶段 2/2：-i _stage2_tmp.mp4 --upscaler` 像素超分 → 自动清理临时文件），并输出三段式分辨率预览与超 4K 提醒。
+- **绑定提示优化、防误标红与控件收纳（`studio/static/index.html`、`locales/*.json`）**：
+  - ControlNet 与 Dial 收纳在专业模式并默认关闭/折叠；开启二采时优先自动选用本机已安装的二采权重，并在选择框下方实时显示已绑定的 `.safetensors` 文件名、体积与精度（提示 `.pth` 不支持）；精准收敛 `applyFieldHighlights()`，缺模型不再连累 `S1 / S2` 框变红。
+  - 完成 `test_v0520_adaptation.py`、`test_v051_features.py`、`test_i18n.py`、`i18n.test.cjs`、`audit_i18n.py` 与 Chrome 无头实机截图验收。
+
+---
+
 ## v0.4.12（2026-12-12）
 
 ### 社区 PR（#31–#33）合并、附加模型目录（#34）、上传去重（#30）、自定义分辨率、侧边硬件浮窗与 H3-Image 写词指南

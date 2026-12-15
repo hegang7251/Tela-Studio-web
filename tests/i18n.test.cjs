@@ -198,7 +198,7 @@ test('Beginner swap blur_mode syncs and drag-drop prevents navigation while uplo
 
 test('Storyboard Dual-Mode cleanly separates Frame+Text cuts and RefMod Pack mode plus v0.4.5 UI controls',async()=>{
   const html=read('studio/static/index.html');
-  assert.ok(html.includes('<title>Tela Studio v0.4.12</title>'));
+  assert.ok(html.includes('<title>Tela Studio v0.4.14</title>'));
   assert.ok(html.includes('id="bShotFirstDrop"')&&html.includes('id="bShotLastDrop"'));
   assert.ok(html.includes('id="pShotFirstDrop"')&&html.includes('id="pShotLastDrop"'));
   assert.ok(html.includes('id="bShotsModeSeg"')&&html.includes('id="pShotsModeSeg"'));
@@ -463,23 +463,56 @@ test('v0.4.7 upscale workspace, res_2s, RAM budget UI, object-fit:contain refs, 
   assert.equal(upObj.upscaler,'seedvr2-3b');
   assert.equal(upObj.scale,4);
 
-  // Pro pipeline upscaler steps (#pv-5, #ps-4, #pi-4), toggles & fine-tuning payload parity
-  for(const tok of ['id="pv-5"','id="ps-4"','id="pi-4"','id="pvUpToggle"','id="psUpToggle"','id="piUpToggle"']){
+  // Pro pipeline SelfLift (#pv-5, #ps-4) & pixel upscaler (#pv-6, #ps-5, #pi-4) + beginner SelfLift parity
+  for(const tok of [
+    'id="pv-5"','id="pv-6"','id="ps-4"','id="ps-5"','id="pi-4"',
+    'id="bVidLatentUpscaler"','id="bSwapLatentUpscaler"','id="pvChainBanner"','id="psChainBanner"',
+    'id="pvUpToggle"','id="psUpToggle"','id="piUpToggle"'
+  ]){
     assert.ok(html.includes(tok),`missing pipeline upscaler control ${tok}`);
   }
-  vm.runInContext("task='video';mode='pro';toggleChainedUpscale('video',true);syncChainedUpscale('video','detail',0.85);syncChainedUpscale('video','interval',12);",f.context);
+  vm.runInContext("task='video';mode='beginner';syncLatentUpscale('video','latentUpscaler','lms_v01');",f.context);
+  const bLuPay=JSON.parse(vm.runInContext('JSON.stringify(buildTaskPayload(true))',f.context));
+  assert.equal(bLuPay.latent_upscaler,'lms_v01');
+  assert.equal(bLuPay.controlnet,'off');
+  assert.deepEqual(bLuPay.dials,[]);
+
+  vm.runInContext("syncLatentUpscale('video','latentUpscaler','off');state.video.lastLatentUpscaler='';task='video';mode='pro';setLatentUpscaleEnabled('video',true);toggleChainedUpscale('video',true);syncChainedUpscale('video','detail',0.85);syncChainedUpscale('video','interval',12);",f.context);
   const vUpPay=JSON.parse(vm.runInContext('JSON.stringify(buildTaskPayload(true))',f.context));
+  assert.equal(vUpPay.latent_upscaler,'3d_conv_v1');
   assert.equal(vUpPay.upscaler,'relayvsr');
   assert.equal(vUpPay.upscaler_detail,0.85);
   assert.equal(vUpPay.upscaler_interval,12);
-  vm.runInContext("toggleChainedUpscale('video',false);",f.context);
-  assert.equal(JSON.parse(vm.runInContext('JSON.stringify(buildTaskPayload(true))',f.context)).upscaler,'off');
+  vm.runInContext("toggleChainedUpscale('video',false);setLatentUpscaleEnabled('video',false);",f.context);
+  const vOffPay=JSON.parse(vm.runInContext('JSON.stringify(buildTaskPayload(true))',f.context));
+  assert.equal(vOffPay.upscaler,'off');
+  assert.equal(vOffPay.latent_upscaler,'off');
 
   vm.runInContext("task='swap';toggleChainedUpscale('swap',true);syncChainedUpscale('swap','upscaler','seedvr2-7b');syncChainedUpscale('swap','colorFix','wavelet');syncChainedUpscale('swap','tile',768);",f.context);
   const sUpPay=JSON.parse(vm.runInContext('JSON.stringify(buildTaskPayload(true))',f.context));
   assert.equal(sUpPay.upscaler,'seedvr2-7b');
   assert.equal(sUpPay.upscaler_color_fix,'wavelet');
   assert.equal(sUpPay.upscaler_tile,768);
+
+  // SelfLift LMS auto-pick when only LMS is installed + bound-file hint + targeted field highlight
+  vm.runInContext(`
+    appStatus = {
+      models: {
+        available_latent_upscalers: [
+          { filename: 'h3_upscaler_lms_v0.1_fp32.safetensors', size_gb: 1.29, precision: 'fp32', variant: 'lms_v01' }
+        ]
+      }
+    };
+    state.video.latentUpscaler = 'off';
+    state.video.lastLatentUpscaler = '';
+    setLatentUpscaleEnabled('video', true);
+    applyFieldHighlights([{ id: 'latent_upscaler_ckpt_missing', severity: 'error' }]);
+  `,f.context);
+  assert.equal(vm.runInContext('state.video.latentUpscaler',f.context),'lms_v01');
+  assert.ok(forms.get('pvLuBindHint')?.innerHTML.includes('h3_upscaler_lms_v0.1_fp32.safetensors'));
+  assert.equal(forms.get('pvLatentUpscaler')?.classList.contains('field-err'),true);
+  assert.equal(forms.get('pvLuS1')?.classList.contains('field-err'),false);
+  assert.equal(forms.get('pvLuS2')?.classList.contains('field-err'),false);
 });
 
 test('v0.4.11 log auto-scroll, scheduler presets, multi-LoRA, storyboard split, and custom recipe fidelity',async()=>{
@@ -944,4 +977,29 @@ test('Phase 2 UI layout framework, hwbar, log auto-collapse, watch-prompt, cut-d
   assert.equal(vm.runInContext("buildTaskPayload(true).color_match",f.context),'reinhard');
   vm.runInContext("applyMetaParamsToWorkspace('image',{color_match:'off',prompt:'hi'});",f.context);
   assert.equal(vm.runInContext("state.image.colorMatch",f.context),'off');
+
+  // Swap default seed = -1, start_sec = 0, and 5s video upload clamps stale startSec -> 0
+  for(const tok of [
+    'id="bSwapStart" value="0"',
+    'id="pSwapStart" value="0"',
+    'id="psSeed" value="-1"',
+    '<div class="lbl">随机种子 (-1随机)</div><input type="number" class="mono" id="psSeed"',
+    '<div class="lbl">随机种子 (-1随机)</div><input type="number" class="mono" id="puSeed"',
+  ]){
+    assert.ok(html.includes(tok),`missing Swap/Seed HTML fix: ${tok}`);
+  }
+  assert.equal(vm.runInContext("state.swap.startSec",f.context),0);
+  vm.runInContext("task='swap';mode='beginner';syncSwapField('start',0);",f.context);
+  const swapBegPay=JSON.parse(vm.runInContext("JSON.stringify(buildTaskPayload(true))",f.context));
+  assert.equal(swapBegPay.seed,-1);
+  assert.equal(swapBegPay.start_sec,0);
+  vm.runInContext("syncSwapField('start',4.0);",f.context);
+  assert.equal(vm.runInContext("state.swap.startSec",f.context),4);
+  vm.runInContext("applyUploadedFile('swapVid',{path:'/v5.mp4',url:'/u/v5.mp4',orig_name:'v5.mp4',meta:{duration:5.0}});",f.context);
+  assert.equal(vm.runInContext("state.swap.startSec",f.context),0);
+  assert.equal(getEl('bSwapStart').value,0);
+  assert.equal(getEl('pSwapStart').value,0);
+  vm.runInContext("syncSwapField('start',8.0);",f.context);
+  vm.runInContext("applyUploadedFile('swapVid',{path:'/v10.mp4',url:'/u/v10.mp4',orig_name:'v10.mp4',meta:{duration:10.0}});",f.context);
+  assert.equal(vm.runInContext("state.swap.startSec",f.context),4.5);
 });

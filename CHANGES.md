@@ -1,6 +1,6 @@
 # Changes / 改动记录
 
-- Based on panxxpan/Tela-H3-Studio **v0.4.12** (interface layer only).
+- Based on panxxpan/Tela-H3-Studio **v0.4.14** (custom build originally forked at v0.4.12, upstream v0.4.13+v0.4.14 merged 2026-12-15) (interface layer only).
 - Added `Install-And-Start.ps1`, `一键安装并启动.bat`, `一键启动Tela.bat`,
   `重置模型路径.bat`, and `README-一键安装.md`: first run downloads the
   sfumato-ai/tela **v0.5.19** Windows engine (cu134/cu128 auto-selected from
@@ -77,3 +77,10 @@
   docs/新手教程.md, upstream attribution, and Releases downloads.
 - Tutorial expanded with all module modes (swap x3, video x5 + storyboard
   variants, image x2, upscale x3) and a beginner mode-selection guide.
+- Merged upstream panxxpan/Tela-H3-Studio **v0.4.13 + v0.4.14** into this
+  custom build (all customizations above preserved): tela v0.5.20 engine
+  adaptation (RelayVSR x4, Fun ControlNet-Union, --dial, --ref modifiers,
+  Turing sm_75), independent SelfLift latent-upscaler layer with two-stage
+  relay, fix for 5s reference video truncated to 4s (exact 124-frame
+  preview + tail-pad/trim), and true-random seeds everywhere (removed
+  hardcoded swap seed 1489). STUDIO_VERSION is now 0.4.14.
