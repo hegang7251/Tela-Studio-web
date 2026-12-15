@@ -4074,8 +4074,9 @@
             <span style="font-size:12px;color:var(--ink-2);">添加本地大模型：</span>
             <button type="button" class="btn btn-sm" onclick="applyLlmPreset('http://127.0.0.1:1234/v1')">LM Studio（127.0.0.1:1234）</button>
             <button type="button" class="btn btn-sm" onclick="applyLlmPreset('http://127.0.0.1:11434/v1')">Ollama（127.0.0.1:11434）</button>
+            <button type="button" class="btn btn-sm" onclick="applyLlmCustom()">自定义 OpenAI 兼容接口</button>
           </div>
-          <div class="sub">本地模型先在 LM Studio / Ollama 里加载并启动服务，再点上面按钮自动填地址并拉取模型列表，API Key 留空；模型名要选本地实际加载的那个，看片/识别需视觉模型。显存 12G 左右：先做 AI 识别/写词，卸载本地模型后再渲染，避免和渲染抢显存。云端 API 则手动填 Base URL、API Key 和模型名。</div>
+          <div class="sub">本地模型先在 LM Studio / Ollama 里加载并启动服务，再点上面按钮自动填地址并拉取模型列表，API Key 留空；模型名要选本地实际加载的那个，看片/识别需视觉模型。显存 12G 左右：先做 AI 识别/写词，卸载本地模型后再渲染，避免和渲染抢显存。其他云端或本地服务点「自定义 OpenAI 兼容接口」，自由填 Base URL、API Key（本地可留空）和模型名，拉取选模型、测试连通性后保存。</div>
           <input type="text" id="cfgLlmBase" placeholder="Base URL，如 https://open.bigmodel.cn/api/paas/v4 或 http://localhost:11434/v1" />
           <div class="g2">
             <input type="password" id="cfgLlmKey" placeholder="API Key（留空保持已存密钥不变）" />
@@ -12968,6 +12969,13 @@ function applyLlmPreset(baseUrl) {
   document.getElementById('cfgLlmStatus').textContent = '已填入本地地址，正在拉取模型列表…';
   const btn = document.getElementById('cfgLlmFetchBtn');
   if (btn) fetchLlmModels(btn);
+}
+
+function applyLlmCustom() {
+  const base = document.getElementById('cfgLlmBase');
+  if (['http://127.0.0.1:1234/v1', 'http://127.0.0.1:11434/v1'].includes(base.value.trim())) base.value = '';
+  document.getElementById('cfgLlmStatus').textContent = '自定义接口：填 Base URL、API Key（本地可留空）和模型名，点拉取选模型，测试连通性后保存设置。';
+  base.focus();
 }
 
 async function fetchLlmModels(btn) {

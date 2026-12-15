@@ -94,3 +94,9 @@
   llm_api_key / llm_model config, model-list fetch, connectivity test, and
   AI writing/analysis call chain were verified intact after the v0.4.14
   merge — only the entry point was unclear.
+- Settings → AI tab preset row also has a "自定义 OpenAI 兼容接口"
+  (custom OpenAI-compatible API) entry next to the LM Studio / Ollama
+  local presets: free-form Base URL + API Key (blank allowed for local
+  services) + model name for any cloud or local OpenAI-compatible
+  endpoint, with the same model-list fetch and connectivity test, saved
+  to studio_config.json via the existing settings save.

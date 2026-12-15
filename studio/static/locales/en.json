@@ -4562,6 +4562,8 @@
   "添加本地大模型：": "Add a local LLM:",
   "LM Studio（127.0.0.1:1234）": "LM Studio (127.0.0.1:1234)",
   "Ollama（127.0.0.1:11434）": "Ollama (127.0.0.1:11434)",
-  "本地模型先在 LM Studio / Ollama 里加载并启动服务，再点上面按钮自动填地址并拉取模型列表，API Key 留空；模型名要选本地实际加载的那个，看片/识别需视觉模型。显存 12G 左右：先做 AI 识别/写词，卸载本地模型后再渲染，避免和渲染抢显存。云端 API 则手动填 Base URL、API Key 和模型名。": "Load and start the model in LM Studio / Ollama first, then click a preset above to fill the address and fetch the model list; leave the API key blank. Pick the model actually loaded locally; media analysis needs a vision model. On ~12GB VRAM, run AI analysis/writing first and unload the local model before rendering. For a cloud API, fill in Base URL, API key and model name manually.",
-  "已填入本地地址，正在拉取模型列表…": "Local address filled in, fetching the model list…"
+  "本地模型先在 LM Studio / Ollama 里加载并启动服务，再点上面按钮自动填地址并拉取模型列表，API Key 留空；模型名要选本地实际加载的那个，看片/识别需视觉模型。显存 12G 左右：先做 AI 识别/写词，卸载本地模型后再渲染，避免和渲染抢显存。其他云端或本地服务点「自定义 OpenAI 兼容接口」，自由填 Base URL、API Key（本地可留空）和模型名，拉取选模型、测试连通性后保存。": "Load and start the model in LM Studio / Ollama first, then click a preset above to fill the address and fetch the model list; leave the API key blank. Pick the model actually loaded locally; media analysis needs a vision model. On ~12GB VRAM, run AI analysis/writing first and unload the local model before rendering. For any other cloud or local service, click Custom OpenAI-compatible API and fill in Base URL, API key (blank for local) and model name, fetch and pick a model, test the connection, then save.",
+  "已填入本地地址，正在拉取模型列表…": "Local address filled in, fetching the model list…",
+  "自定义 OpenAI 兼容接口": "Custom OpenAI-compatible API",
+  "自定义接口：填 Base URL、API Key（本地可留空）和模型名，点拉取选模型，测试连通性后保存设置。": "Custom API: fill in Base URL, API key (blank for local) and model name, fetch and pick a model, test the connection, then save settings."
 }
