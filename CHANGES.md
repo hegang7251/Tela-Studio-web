@@ -100,3 +100,20 @@
   services) + model name for any cloud or local OpenAI-compatible
   endpoint, with the same model-list fetch and connectivity test, saved
   to studio_config.json via the existing settings save.
+- Update visibility fixes: 启动Tela创作中台.bat now routes through
+  Install-And-Start.ps1 like the other launchers (it previously started
+  the upstream bootstrap directly and silently skipped auto-update, so
+  the UI stayed old). Launcher update failures (no git, GitHub/mirror
+  unreachable, reset failure) now show a red banner with the current
+  commit and ask before starting the old version instead of a one-line
+  yellow warning; successful updates print the short commit hash.
+  index.html is served with Cache-Control: no-cache, i18n assets are
+  version-stamped, and locale JSON is fetched with cache revalidation,
+  so a plain reload after updating shows the new UI.
+- Launcher stale-UI root cause fixed: the "already running" check used to
+  run BEFORE the auto-update and exit immediately (window flashed, old
+  instance kept serving the old UI, update never ran). It now runs after
+  updating: if an old instance holds port 17860 it warns and offers to
+  close it and start the new version (Enter), or open the old UI (N).
+  Launcher output is also appended to launcher.log (gitignored) so
+  update results survive the window closing.

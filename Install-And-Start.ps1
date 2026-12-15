@@ -14,6 +14,8 @@ $env:PYTHONIOENCODING = "utf-8"
 $RootDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $LauncherConfigFile = Join-Path $RootDir "tela_launcher_config.json"
 $ResetPaths = $args -contains "/reset" -or $args -contains "-reset"
+# Keep a launcher log so update/startup output survives the window closing.
+try { Start-Transcript -Path (Join-Path $RootDir "launcher.log") -Append | Out-Null } catch {}
 # Engine version is resolved at runtime from the upstream latest release;
 # this is only an offline fallback.
 $EngineVersion = "v0.5.20"
@@ -43,12 +45,25 @@ function Pause-Exit([int]$Code) {
     exit $Code
 }
 
+function Confirm-StartWithOldVersion([string]$Reason) {
+    Write-Host ""
+    Write-Host "==================================================" -ForegroundColor Red
+    Write-Host "警告：界面没有更新成功，当前仍是旧版本！" -ForegroundColor Red
+    Write-Host $Reason -ForegroundColor Yellow
+    $head = ""
+    try { $head = (git rev-parse --short HEAD 2>$null) } catch {}
+    if ($head) { Write-Host "当前界面版本提交：$head" -ForegroundColor Yellow }
+    Write-Host "==================================================" -ForegroundColor Red
+    $ans = Read-Host "输入 Y 用旧版本继续启动，直接按回车退出（推荐先开代理再重新双击脚本）"
+    if ($ans -notmatch "^[Yy]$") { exit 1 }
+}
+
 function Update-FromGitHub {
     # Auto-update Studio UI files from the owner's repo before starting.
     # Engine (bin/), config and outputs are gitignored and never touched.
     $repoUrl = "https://github.com/hegang7251/Tela-Studio-web.git"
     if (-not (Get-Command "git.exe" -ErrorAction SilentlyContinue)) {
-        Write-Host "提醒：没找到 git，跳过自动更新（界面文件保持当前版本）。" -ForegroundColor Yellow
+        Confirm-StartWithOldVersion "没找到 git，无法自动更新。请安装 Git for Windows 后重新双击脚本。"
         return
     }
     # git does not use the Windows system proxy by default; read it from
@@ -80,7 +95,8 @@ function Update-FromGitHub {
             if ($LASTEXITCODE -eq 0) {
                 git reset --hard origin/main
                 if ($LASTEXITCODE -eq 0) {
-                    Write-Host "界面已是最新版。" -ForegroundColor Green
+                    $head = (git rev-parse --short HEAD 2>$null)
+                    Write-Host "界面已更新到最新版（提交 $head）。" -ForegroundColor Green
                     return
                 }
             }
@@ -90,12 +106,13 @@ function Update-FromGitHub {
                 if ($LASTEXITCODE -eq 0) {
                     git reset --hard FETCH_HEAD
                     if ($LASTEXITCODE -eq 0) {
-                        Write-Host "已通过镜像更新到最新版。" -ForegroundColor Green
+                        $head = (git rev-parse --short HEAD 2>$null)
+                        Write-Host "已通过镜像更新到最新版（提交 $head）。" -ForegroundColor Green
                         return
                     }
                 }
             }
-            Write-Host "自动更新失败：连不上 GitHub。请确认代理软件已开启并设为系统代理后重新双击脚本；本次先用当前版本启动。" -ForegroundColor Yellow
+            Confirm-StartWithOldVersion "连不上 GitHub（直连和镜像都失败）。请确认代理软件已开启并设为系统代理后重新双击脚本。"
             return
         }
         # ZIP-extracted copy: convert in place to a git checkout of the repo.
@@ -105,7 +122,7 @@ function Update-FromGitHub {
         if ($remotes -notcontains "origin") { git remote add origin $repoUrl }
         git @gitProxyArgs fetch origin main
         if ($LASTEXITCODE -ne 0) {
-            Write-Host "拉取仓库失败：私有仓库需要 GitHub 登录。请先在浏览器登录 GitHub 后重试，或手动下载 ZIP 覆盖文件。本次先用当前版本启动。" -ForegroundColor Yellow
+            Confirm-StartWithOldVersion "拉取仓库失败：私有仓库需要 GitHub 登录。请先在浏览器登录 GitHub 后重试，或手动下载 ZIP 覆盖文件。"
             return
         }
         $cfgFile = Join-Path $RootDir "studio_config.json"
@@ -116,9 +133,10 @@ function Update-FromGitHub {
         git branch -M main 2>$null
         git branch --set-upstream-to=origin/main main 2>$null
         if ($LASTEXITCODE -eq 0) {
-            Write-Host "已更新到仓库最新版，以后双击本脚本会自动更新。" -ForegroundColor Green
+            $head = (git rev-parse --short HEAD 2>$null)
+            Write-Host "已更新到仓库最新版（提交 $head），以后双击本脚本会自动更新。" -ForegroundColor Green
         } else {
-            Write-Host "更新未完成，先用当前版本启动。" -ForegroundColor Yellow
+            Confirm-StartWithOldVersion "更新未完成（git reset 失败）。"
         }
     } finally {
         Pop-Location
@@ -498,21 +516,53 @@ function Update-StudioConfig([string]$ModelsDir) {
     $cfg | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $configFile -Encoding UTF8
 }
 
-# Already running? Just open the browser.
-try {
-    $resp = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:17860/" -TimeoutSec 2 -ErrorAction Stop
-    if ($resp.Content -match "(?i)tela") {
-        Write-Host "Tela Studio 已经在运行，正在打开浏览器..." -ForegroundColor Green
+function Resolve-OldInstance {
+    # An old instance still holding 17860 would keep serving the old UI and
+    # block the new one from starting. This check must run AFTER the
+    # auto-update, never before it (previously it exited before updating,
+    # so the window flashed and the UI stayed old forever).
+    $running = $false
+    try {
+        $resp = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:17860/" -TimeoutSec 2 -ErrorAction Stop
+        if ($resp.Content -match "(?i)tela") { $running = $true }
+    } catch {}
+    if (-not $running) { return }
+    Write-Host ""
+    Write-Host "==================================================" -ForegroundColor Yellow
+    Write-Host "检测到旧的 Tela 还在运行（占用 17860 端口）。" -ForegroundColor Yellow
+    Write-Host "不关掉它，新版本不会生效，你打开的还是旧界面。" -ForegroundColor Yellow
+    Write-Host "==================================================" -ForegroundColor Yellow
+    $ans = Read-Host "直接按回车关闭旧实例并用新版本启动；输入 N 打开旧界面退出"
+    if ($ans -match "^[Nn]$") {
         Start-Process "http://127.0.0.1:17860/"
         exit 0
     }
-} catch {}
+    $killed = $false
+    try {
+        $conns = Get-NetTCPConnection -LocalPort 17860 -State Listen -ErrorAction Stop
+        foreach ($pidToKill in ($conns.OwningProcess | Select-Object -Unique)) {
+            if ($pidToKill -and $pidToKill -ne $PID) {
+                Stop-Process -Id $pidToKill -Force -ErrorAction Stop
+                $killed = $true
+            }
+        }
+    } catch {}
+    if ($killed) {
+        Start-Sleep -Seconds 2
+        Write-Host "旧实例已关闭，继续用新版本启动。" -ForegroundColor Green
+    } else {
+        Write-Host "没能自动关闭旧实例。请手动关掉旧的 Tela 黑色窗口后重新双击脚本。" -ForegroundColor Red
+        Pause-Exit 1
+    }
+}
+
 
 Write-Host "============================================================" -ForegroundColor Cyan
 Write-Host "  Tela Studio 一键安装并启动（不启动 ComfyUI，只读取它的模型）" -ForegroundColor Cyan
 Write-Host "============================================================" -ForegroundColor Cyan
 
 Update-FromGitHub
+Resolve-OldInstance
 $EngineVersion = Resolve-LatestEngineVersion
 
 if (-not (Install-Engine)) {

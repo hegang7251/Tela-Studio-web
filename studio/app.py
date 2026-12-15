@@ -10474,7 +10474,12 @@ def _run_fingerprint(cfg: dict[str, Any]) -> dict[str, Any]:
 # ==============================================================================
 @app.get("/", response_class=HTMLResponse)
 def index_page() -> FileResponse:
-    return FileResponse(STUDIO_DIR / "static" / "index.html")
+    # Never let the browser heuristically cache the UI shell: after a
+    # launcher auto-update the new index.html must show on plain reload.
+    return FileResponse(
+        STUDIO_DIR / "static" / "index.html",
+        headers={"Cache-Control": "no-cache, must-revalidate"},
+    )
 
 
 @app.get("/api/hw")

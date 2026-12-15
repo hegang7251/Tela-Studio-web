@@ -123,7 +123,7 @@
   }
 
   const ready = Promise.all(Object.keys(languages).map(async locale => {
-    const response = await fetch(`/static/locales/${locale}.json`);
+    const response = await fetch(`/static/locales/${locale}.json`, { cache: 'no-cache' });
     if (!response.ok) throw new Error(`Could not load ${locale} translations`);
     dictionaries[locale] = await response.json();
     const messages = Object.keys(dictionaries[locale]).filter(key => /[\u3400-\u9fff]/.test(key) && /[^\u3400-\u9fff]/.test(key));
