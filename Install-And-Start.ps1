@@ -20,12 +20,28 @@ try { Start-Transcript -Path (Join-Path $RootDir "launcher.log") -Append | Out-N
 # this is only an offline fallback.
 $EngineVersion = "v0.5.20"
 function Resolve-LatestEngineVersion {
+    # Cache the upstream check for 24h: no network, no surprise engine
+    # re-download decision on every launch.
+    $cacheFile = Join-Path $RootDir ".engine-check.json"
+    try {
+        if (Test-Path -LiteralPath $cacheFile) {
+            $cache = Get-Content -LiteralPath $cacheFile -Raw -Encoding UTF8 | ConvertFrom-Json
+            $checked = [datetime]::Parse([string]$cache.checked_at)
+            if (((Get-Date) - $checked).TotalHours -lt 24 -and ([string]$cache.version) -match "^v\d+\.\d+\.\d+") {
+                return [string]$cache.version
+            }
+        }
+    } catch {}
     try {
         $rel = Invoke-RestMethod -UseBasicParsing -TimeoutSec 15 `
             -Uri "https://api.github.com/repos/sfumato-ai/tela/releases/latest" `
             -Headers @{ "User-Agent" = "Tela-Studio-one-click" }
         if ($rel.tag_name -match "^v\d+\.\d+\.\d+") {
             Write-Host "上游 tela 引擎最新版：$($rel.tag_name)" -ForegroundColor Cyan
+            try {
+                [ordered]@{ version = [string]$rel.tag_name; checked_at = (Get-Date).ToString("o") } |
+                    ConvertTo-Json | Set-Content -LiteralPath $cacheFile -Encoding UTF8
+            } catch {}
             return $rel.tag_name
         }
     } catch {
@@ -91,23 +107,38 @@ function Update-FromGitHub {
             # Local edits to tracked files (e.g. manually overwritten from a
             # ZIP) must not block updating: customizations live in the repo,
             # config/engine/outputs are gitignored and untouched by reset.
-            git @gitProxyArgs fetch origin main
+            git @gitProxyArgs fetch --no-tags origin main
             if ($LASTEXITCODE -eq 0) {
+                $localHead = (git rev-parse HEAD 2>$null)
+                $remoteHead = (git rev-parse origin/main 2>$null)
+                if ($localHead -and $localHead -eq $remoteHead) {
+                    $head = (git rev-parse --short HEAD 2>$null)
+                    Write-Host "界面已是最新版（提交 $head），无需下载。" -ForegroundColor Green
+                    return
+                }
+                $changed = @(git diff --name-only HEAD origin/main 2>$null)
+                Write-Host "本次界面更新：$($changed.Count) 个文件（只下载变更部分）。" -ForegroundColor Cyan
                 git reset --hard origin/main
                 if ($LASTEXITCODE -eq 0) {
                     $head = (git rev-parse --short HEAD 2>$null)
-                    Write-Host "界面已更新到最新版（提交 $head）。" -ForegroundColor Green
+                    Write-Host "界面已更新到最新版（提交 $head，更新 $($changed.Count) 个文件）。" -ForegroundColor Green
                     return
                 }
             }
             foreach ($mirror in @("https://ghfast.top/$repoUrl", "https://gh-proxy.com/$repoUrl")) {
                 Write-Host "直连失败，换镜像重试：$mirror" -ForegroundColor Yellow
-                git @gitProxyArgs fetch $mirror main
+                git @gitProxyArgs fetch --no-tags $mirror main
                 if ($LASTEXITCODE -eq 0) {
+                    $changed = @(git diff --name-only HEAD FETCH_HEAD 2>$null)
+                    if ($changed.Count -eq 0) {
+                        Write-Host "界面已是最新版，无需下载。" -ForegroundColor Green
+                        return
+                    }
+                    Write-Host "本次界面更新：$($changed.Count) 个文件（只下载变更部分）。" -ForegroundColor Cyan
                     git reset --hard FETCH_HEAD
                     if ($LASTEXITCODE -eq 0) {
                         $head = (git rev-parse --short HEAD 2>$null)
-                        Write-Host "已通过镜像更新到最新版（提交 $head）。" -ForegroundColor Green
+                        Write-Host "已通过镜像更新到最新版（提交 $head，更新 $($changed.Count) 个文件）。" -ForegroundColor Green
                         return
                     }
                 }
@@ -304,15 +335,25 @@ function Get-EngineVersion([string]$Exe) {
 function Install-Engine {
     $exe = Join-Path $RootDir "bin\tela.exe"
     if (Test-Path -LiteralPath $exe -PathType Leaf) {
-        $cur = Get-EngineVersion $exe
         $want = [version]($EngineVersion.TrimStart("v"))
         $marker = Join-Path $RootDir "bin\.tela-version"
-        if (-not $cur -and (Test-Path -LiteralPath $marker)) {
-            $cur = [version]((Get-Content -LiteralPath $marker -Raw).Trim().TrimStart("v"))
+        $cur = $null
+        if (Test-Path -LiteralPath $marker) {
+            try { $cur = [version]((Get-Content -LiteralPath $marker -Raw).Trim().TrimStart("v")) } catch {}
         }
         if (-not $cur) {
-            Write-Host "tela 引擎版本未知，重新下载 $EngineVersion 确保版本正确..." -ForegroundColor Yellow
-            $script:SkipEngineReuse = $true
+            $cur = Get-EngineVersion $exe
+            if ($cur) {
+                try { Set-Content -LiteralPath $marker -Value "v$cur" -Encoding ASCII } catch {}
+            }
+        }
+        if (-not $cur) {
+            # Probe failed and no marker: keep the existing engine instead of
+            # re-downloading several hundred MB on a guess. Stamp the marker
+            # with the target version so this does not repeat every launch.
+            Write-Host "tela 引擎已存在（版本探测无结果），直接使用，不重新下载。" -ForegroundColor Yellow
+            try { Set-Content -LiteralPath $marker -Value $EngineVersion -Encoding ASCII } catch {}
+            return $true
         } elseif ($cur -ge $want) {
             Write-Host "tela 引擎版本 v$cur，已是最新。" -ForegroundColor Green
             return $true
@@ -484,10 +525,10 @@ function Ensure-PythonDeps([string]$PythonExe) {
     Write-Step "正在安装 Tela Studio 界面依赖（只需第一次）..."
     & $PythonExe -m pip --version >$null 2>$null
     if ($LASTEXITCODE -ne 0) { & $PythonExe -m ensurepip --upgrade }
-    & $PythonExe -m pip install -U fastapi uvicorn python-multipart requests -i https://pypi.tuna.tsinghua.edu.cn/simple --no-warn-script-location
+    & $PythonExe -m pip install fastapi uvicorn python-multipart requests -i https://pypi.tuna.tsinghua.edu.cn/simple --no-warn-script-location
     if ($LASTEXITCODE -ne 0) {
         Write-Host "镜像源安装失败，改用官方 PyPI 重试..." -ForegroundColor Yellow
-        & $PythonExe -m pip install -U fastapi uvicorn python-multipart requests --no-warn-script-location
+        & $PythonExe -m pip install fastapi uvicorn python-multipart requests --no-warn-script-location
     }
     return (Test-PythonDeps $PythonExe)
 }

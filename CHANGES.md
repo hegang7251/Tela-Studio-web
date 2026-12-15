@@ -117,3 +117,10 @@
   close it and start the new version (Enter), or open the old UI (N).
   Launcher output is also appended to launcher.log (gitignored) so
   update results survive the window closing.
+- Launcher downloads are now truly incremental: interface update fetches
+  only changed blobs (git), skips entirely when already up to date, and
+  prints how many files changed; upstream engine-version check is cached
+  for 24h (.engine-check.json); an existing engine with a version marker
+  is used as-is (marker read before probing, probe result stamped back),
+  and an unprobeable engine no longer triggers a several-hundred-MB
+  re-download; pip installs only missing deps (no -U full upgrade).
