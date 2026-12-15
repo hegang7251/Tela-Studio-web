@@ -84,3 +84,13 @@
   relay, fix for 5s reference video truncated to 4s (exact 124-frame
   preview + tail-pad/trim), and true-random seeds everywhere (removed
   hardcoded swap seed 1489). STUDIO_VERSION is now 0.4.14.
+- Settings → AI tab now has an explicit "添加本地大模型" (add local LLM)
+  preset row: one click fills the LM Studio (http://127.0.0.1:1234/v1) or
+  Ollama (http://127.0.0.1:11434/v1) base URL, clears the API key field,
+  and immediately fetches the local model list to pick from, with inline
+  guidance (model name must match the locally loaded model, media analysis
+  needs a vision model, ~12GB VRAM: analyze/write first, unload the local
+  model, then render). The underlying OpenAI-compatible llm_api_base /
+  llm_api_key / llm_model config, model-list fetch, connectivity test, and
+  AI writing/analysis call chain were verified intact after the v0.4.14
+  merge — only the entry point was unclear.
