@@ -3923,7 +3923,8 @@
     </div>
     <div class="cfg-tabs" id="cfgTabs">
       <button type="button" class="cfg-tab active" data-tab="models" onclick="switchSettingsTab('models')">模型与显存</button>
-      <button type="button" class="cfg-tab" data-tab="ai" onclick="switchSettingsTab('ai')">AI 与 FFmpeg</button>
+      <button type="button" class="cfg-tab" data-tab="llm" onclick="switchSettingsTab('llm')">大模型 API</button>
+      <button type="button" class="cfg-tab" data-tab="ai" onclick="switchSettingsTab('ai')">FFmpeg</button>
       <button type="button" class="cfg-tab" data-tab="mcp" onclick="switchSettingsTab('mcp')">MCP 与外观</button>
       <button type="button" class="cfg-tab" data-tab="update" onclick="switchSettingsTab('update')">软件更新</button>
     </div>
@@ -4066,10 +4067,23 @@
       </div>
       </div>
 
-      <!-- Tab 2: AI & FFmpeg -->
-      <div class="cfg-pane hidden" id="cfgPane-ai">
+      <!-- Tab: LLM API providers -->
+      <div class="cfg-pane hidden" id="cfgPane-llm">
         <div class="cfg-section">
           <div class="lbl" style="margin:0;"><span>AI 写词 / 视觉识别接口（OpenAI 兼容，留空可纯离线使用）</span></div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span style="font-size:12px;color:var(--ink-2);">供应商：</span>
+            <select id="cfgLlmProvider" onchange="onLlmProviderChange()" style="flex:1;min-width:180px;"></select>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span style="font-size:12px;color:var(--ink-2);">按类型过滤：</span>
+            <button type="button" class="btn btn-sm llm-type-chip" data-type="all" onclick="setLlmTypeFilter('all')">全部</button>
+            <button type="button" class="btn btn-sm llm-type-chip" data-type="text" onclick="setLlmTypeFilter('text')">文本</button>
+            <button type="button" class="btn btn-sm llm-type-chip" data-type="vision" onclick="setLlmTypeFilter('vision')">视觉识别</button>
+            <button type="button" class="btn btn-sm llm-type-chip" data-type="image" onclick="setLlmTypeFilter('image')">绘图</button>
+            <button type="button" class="btn btn-sm llm-type-chip" data-type="video" onclick="setLlmTypeFilter('video')">视频</button>
+          </div>
+          <div class="sub">选供应商自动填接口地址，你只填 API Key、选模型；本地接口选 LocModel / LM Studio / Ollama 或自定义。绘图/视频标签用于分类过滤，当前 AI 写词/识别实际调用文本与视觉识别模型。</div>
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <span style="font-size:12px;color:var(--ink-2);">添加本地大模型：</span>
             <button type="button" class="btn btn-sm" onclick="applyLlmPreset('http://127.0.0.1:1234/v1')">LM Studio（127.0.0.1:1234）</button>
@@ -4100,10 +4114,21 @@
               <input type="text" id="cfgLlmProfileName" placeholder="名称，如 LocModel 视觉" style="flex:1;min-width:140px;" />
               <button type="button" class="btn btn-sm" onclick="addLlmProfile()">添加/保存为模型并使用</button>
             </div>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--ink-2);">
+              <span>模型类型：</span>
+              <label><input type="checkbox" id="cfgLlmTypeText" checked /> 文本</label>
+              <label><input type="checkbox" id="cfgLlmTypeVision" checked /> 视觉识别</label>
+              <label><input type="checkbox" id="cfgLlmTypeImage" /> 绘图</label>
+              <label><input type="checkbox" id="cfgLlmTypeVideo" /> 视频</label>
+            </div>
             <div id="cfgLlmProfiles" style="display:flex;flex-direction:column;gap:4px;"></div>
             <div class="sub">添加后立即保存并切换为当前使用，AI 识别/写词马上用新配置，不用再点保存设置。只改上面三格不添加、也不保存的话，识别仍用旧配置。</div>
           </div>
         </div>
+      </div>
+
+      <!-- Tab: FFmpeg -->
+      <div class="cfg-pane hidden" id="cfgPane-ai">
         <div class="cfg-section">
           <div class="lbl" style="margin:0;"><span>FFmpeg 音视频组件与系统环境变量</span></div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
@@ -12825,10 +12850,10 @@ function toggleTheme() {
 
 let activeSettingsTab = 'models';
 function switchSettingsTab(tab) {
-  const valid = ['models', 'ai', 'mcp', 'update'].includes(tab) ? tab : 'models';
+  const valid = ['models', 'llm', 'ai', 'mcp', 'update'].includes(tab) ? tab : 'models';
   activeSettingsTab = valid;
   document.querySelectorAll('#cfgTabs .cfg-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === valid));
-  ['models', 'ai', 'mcp', 'update'].forEach(t => {
+  ['models', 'llm', 'ai', 'mcp', 'update'].forEach(t => {
     document.getElementById('cfgPane-' + t)?.classList.toggle('hidden', t !== valid);
   });
 }
@@ -12869,7 +12894,7 @@ function fillSettingsModal() {
   document.getElementById('cfgLlmModel').value = c.llm_model || '';
   document.getElementById('cfgLlmAuto').checked = c.llm_auto_analyze !== false;
   document.getElementById('cfgLlmStatus').textContent = '';
-  loadLlmProfiles();
+  initLlmProviders(); setLlmTypeFilter(llmTypeFilter); loadLlmProfiles();
   const autoUpdEl = document.getElementById('cfgAutoCheckUpdate');
   if (autoUpdEl) autoUpdEl.checked = c.auto_check_update !== false;
   const mirrorEl = document.getElementById('cfgUpdateMirror');
@@ -12989,6 +13014,91 @@ function applyLlmCustom() {
   base.focus();
 }
 
+const LLM_PROVIDERS = [
+  { id: 'locmodel', name: 'LocModel（本地）', base: 'http://127.0.0.1:8686/v1', local: true, models: [] },
+  { id: 'lmstudio', name: 'LM Studio（本地）', base: 'http://127.0.0.1:1234/v1', local: true, models: [] },
+  { id: 'ollama', name: 'Ollama（本地）', base: 'http://127.0.0.1:11434/v1', local: true, models: [] },
+  { id: 'openai', name: 'OpenAI', base: 'https://api.openai.com/v1', models: [
+    { id: 'gpt-4o-mini', types: ['text', 'vision'] }, { id: 'gpt-4o', types: ['text', 'vision'] },
+    { id: 'gpt-4.1-mini', types: ['text', 'vision'] }, { id: 'gpt-image-1', types: ['image'] } ] },
+  { id: 'deepseek', name: 'DeepSeek', base: 'https://api.deepseek.com/v1', models: [
+    { id: 'deepseek-chat', types: ['text'] }, { id: 'deepseek-reasoner', types: ['text'] } ] },
+  { id: 'qwen', name: '通义千问', base: 'https://dashscope.aliyuncs.com/compatible-mode/v1', models: [
+    { id: 'qwen-vl-max', types: ['text', 'vision'] }, { id: 'qwen-max', types: ['text'] },
+    { id: 'qwen-plus', types: ['text'] }, { id: 'wanx2.1-t2i-turbo', types: ['image'] },
+    { id: 'wan2.1-t2v-turbo', types: ['video'] } ] },
+  { id: 'zhipu', name: '智谱', base: 'https://open.bigmodel.cn/api/paas/v4', models: [
+    { id: 'glm-4.5v', types: ['text', 'vision'] }, { id: 'glm-4.5', types: ['text'] },
+    { id: 'cogview-4', types: ['image'] }, { id: 'cogvideox-3', types: ['video'] } ] },
+  { id: 'kimi', name: 'Kimi', base: 'https://api.moonshot.cn/v1', models: [
+    { id: 'moonshot-v1-8k-vision-preview', types: ['text', 'vision'] },
+    { id: 'kimi-k2-0711-preview', types: ['text'] } ] },
+  { id: 'siliconflow', name: '硅基流动', base: 'https://api.siliconflow.cn/v1', models: [
+    { id: 'Qwen/Qwen2.5-VL-72B-Instruct', types: ['text', 'vision'] },
+    { id: 'deepseek-ai/DeepSeek-V3', types: ['text'] },
+    { id: 'black-forest-labs/FLUX.1-schnell', types: ['image'] } ] },
+  { id: 'openrouter', name: 'OpenRouter', base: 'https://openrouter.ai/api/v1', models: [
+    { id: 'openai/gpt-4o-mini', types: ['text', 'vision'] },
+    { id: 'deepseek/deepseek-chat', types: ['text'] },
+    { id: 'qwen/qwen2.5-vl-72b-instruct', types: ['text', 'vision'] } ] },
+  { id: 'custom', name: '自定义供应商', base: '', models: [] },
+  { id: 'custom-local', name: '自定义本地接口', base: '', local: true, models: [] },
+];
+let llmTypeFilter = 'all';
+let llmProfilesCache = null;
+const LLM_TYPE_LABELS = { text: '文本', vision: '视觉识别', image: '绘图', video: '视频' };
+
+function initLlmProviders() {
+  const sel = document.getElementById('cfgLlmProvider');
+  if (!sel || sel.options.length) return;
+  sel.innerHTML = LLM_PROVIDERS.map(pv => `<option value="${pv.id}">${esc(pv.name)}</option>`).join('');
+  sel.value = 'locmodel';
+}
+
+function currentLlmProvider() {
+  return LLM_PROVIDERS.find(pv => pv.id === document.getElementById('cfgLlmProvider')?.value) || LLM_PROVIDERS[0];
+}
+
+function refreshLlmModelSuggestions() {
+  const pv = currentLlmProvider();
+  const models = (pv.models || []).filter(m => llmTypeFilter === 'all' || m.types.includes(llmTypeFilter));
+  document.getElementById('llmModelsDatalist').innerHTML =
+    models.map(m => `<option value="${esc(m.id)}"></option>`).join('');
+  if (models.length && !document.getElementById('cfgLlmModel').value.trim()) {
+    document.getElementById('cfgLlmModel').value = models[0].id;
+    syncLlmTypeChecks(models[0].types);
+  }
+}
+
+function syncLlmTypeChecks(types) {
+  document.getElementById('cfgLlmTypeText').checked = types.includes('text');
+  document.getElementById('cfgLlmTypeVision').checked = types.includes('vision');
+  document.getElementById('cfgLlmTypeImage').checked = types.includes('image');
+  document.getElementById('cfgLlmTypeVideo').checked = types.includes('video');
+}
+
+function onLlmProviderChange() {
+  const pv = currentLlmProvider();
+  const baseEl = document.getElementById('cfgLlmBase');
+  if (pv.base) baseEl.value = pv.base;
+  else { baseEl.value = ''; baseEl.focus(); }
+  if (pv.local) document.getElementById('cfgLlmKey').value = '';
+  document.getElementById('cfgLlmModel').value = '';
+  const nameEl = document.getElementById('cfgLlmProfileName');
+  if (!nameEl.value.trim()) nameEl.value = pv.name.replace(/（本地）$/, '');
+  refreshLlmModelSuggestions();
+  document.getElementById('cfgLlmStatus').textContent =
+    pv.local ? '本地接口：确认本地服务已启动，点拉取选实际加载的模型。' : '已填供应商接口地址，填 API Key 后点拉取选模型，或直接用推荐模型。';
+}
+
+function setLlmTypeFilter(type) {
+  llmTypeFilter = type;
+  document.querySelectorAll('.llm-type-chip').forEach(b =>
+    b.classList.toggle('btn-blue', b.dataset.type === type));
+  refreshLlmModelSuggestions();
+  if (llmProfilesCache) renderLlmProfiles(llmProfilesCache);
+}
+
 async function loadLlmProfiles() {
   const box = document.getElementById('cfgLlmProfiles');
   if (!box) return;
@@ -12999,14 +13109,23 @@ async function loadLlmProfiles() {
 }
 
 function renderLlmProfiles(res) {
+  llmProfilesCache = res;
   const box = document.getElementById('cfgLlmProfiles');
   if (!box) return;
-  const profiles = res.profiles || [];
-  if (!profiles.length) { box.innerHTML = '<div class="sub">暂无已保存模型，填好上面三格后点添加。</div>'; return; }
+  const all = res.profiles || [];
+  const profiles = all.filter(pr => {
+    if (llmTypeFilter === 'all') return true;
+    const types = (pr.types && pr.types.length) ? pr.types : ['text', 'vision'];
+    return types.includes(llmTypeFilter);
+  });
+  if (!all.length) { box.innerHTML = '<div class="sub">暂无已保存模型，填好上面三格后点添加。</div>'; return; }
+  if (!profiles.length) { box.innerHTML = '<div class="sub">该类型下暂无已保存模型。</div>'; return; }
   box.innerHTML = profiles.map(pr => {
     const active = pr.id === res.active_id;
+    const types = (pr.types && pr.types.length) ? pr.types : ['text', 'vision'];
+    const badges = types.map(t => LLM_TYPE_LABELS[t] || t).join('/');
     return `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;">
-      <span style="flex:1;min-width:160px;">${active ? '● ' : ''}${esc(pr.name)} · ${esc(pr.llm_model)} · ${esc(pr.llm_api_base)}</span>
+      <span style="flex:1;min-width:160px;">${active ? '● ' : ''}${esc(pr.name)} · ${esc(pr.llm_model)} · ${esc(badges)} · ${esc(pr.llm_api_base)}</span>
       ${active ? '<span>当前使用</span>' : `<button type="button" class="btn btn-sm" onclick="activateLlmProfile('${pr.id}')">使用</button>`}
       <button type="button" class="btn btn-sm" onclick="deleteLlmProfile('${pr.id}')">删除</button>
     </div>`;
@@ -13022,6 +13141,13 @@ async function addLlmProfile() {
         llm_api_base: document.getElementById('cfgLlmBase').value.trim(),
         llm_api_key: document.getElementById('cfgLlmKey').value.trim(),
         llm_model: document.getElementById('cfgLlmModel').value.trim(),
+        provider: currentLlmProvider().id,
+        types: [
+          ...(document.getElementById('cfgLlmTypeText').checked ? ['text'] : []),
+          ...(document.getElementById('cfgLlmTypeVision').checked ? ['vision'] : []),
+          ...(document.getElementById('cfgLlmTypeImage').checked ? ['image'] : []),
+          ...(document.getElementById('cfgLlmTypeVideo').checked ? ['video'] : []),
+        ],
         activate: true
       })
     });

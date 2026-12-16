@@ -136,3 +136,13 @@
   larger max_tokens for reasoning models, reasoning_content/output_text/
   legacy text extraction) and errors now name the model and include the
   server's raw reply instead of a generic failure.
+- Settings: LLM API access moved to its own "大模型 API" tab (FFmpeg keeps
+  its own tab). Built-in provider dropdown (LocModel/LM Studio/Ollama
+  local, OpenAI, DeepSeek, Qwen, Zhipu, Kimi, SiliconFlow, OpenRouter,
+  custom provider, custom local API) pre-fills the OpenAI-compatible
+  Base URL and recommended models; user only adds the API key and picks
+  a model. Saved models carry provider + type tags (text/vision/image/
+  video) with type-filter chips for both recommendations and the saved
+  list; existing single config and saved profiles migrate unchanged,
+  keys stay in local studio_config.json only. Image/video tags are for
+  classification/filtering; AI writing/analysis calls text/vision models.

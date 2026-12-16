@@ -9877,6 +9877,8 @@ class LlmModelsReq(BaseModel):
 class LlmProfileReq(BaseModel):
     id: str = ""
     name: str = ""
+    provider: str = ""
+    types: list[str] = []
     llm_api_base: str = ""
     llm_api_key: str = ""
     llm_model: str = ""
@@ -13689,6 +13691,8 @@ def _llm_profiles_public(cfg: dict[str, Any]) -> dict[str, Any]:
                 "name": x.get("name") or x.get("llm_model") or "未命名模型",
                 "llm_api_base": x.get("llm_api_base") or "",
                 "llm_model": x.get("llm_model") or "",
+                "provider": x.get("provider") or "",
+                "types": x.get("types") if isinstance(x.get("types"), list) else [],
                 "has_key": bool((x.get("llm_api_key") or "").strip()),
             }
             for x in _llm_profiles(cfg)
@@ -13740,6 +13744,8 @@ def api_llm_profile_save(req: LlmProfileReq) -> dict[str, Any]:
     elif "llm_api_key" not in profile:
         profile["llm_api_key"] = ""
     profile["llm_model"] = model
+    profile["provider"] = req.provider.strip()
+    profile["types"] = [t for t in req.types if t in ("text", "vision", "image", "video")]
     cfg["llm_profiles"] = profiles
     if req.activate:
         _llm_activate_profile(cfg, profile)
