@@ -169,3 +169,6 @@
   ~1MB each) with SHA256SUMS, linked from README/tutorial. No macOS or
   Docker package on Gitee per owner decision. Attachment quota: engine
   split volumes ~476MB + packages ~2MB, well under the 1GB repo cap.
+- Engine split volumes resized to 30MiB x16: 90MiB attachment uploads
+  to Gitee were repeatedly cut mid-transfer (SSL EOF), 30MiB parts go
+  through. Script part count/sizes updated to match.
