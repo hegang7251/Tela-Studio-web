@@ -165,3 +165,7 @@
   mirrors. cu128 (old drivers) falls back to mirrors; tutorial advises
   updating the GPU driver. Split parts are the upstream sfumato-ai
   official binary, unofficially redistributed with a manifest.
+- Gitee release v1.1.2: Windows + Linux one-click packages (64 files,
+  ~1MB each) with SHA256SUMS, linked from README/tutorial. No macOS or
+  Docker package on Gitee per owner decision. Attachment quota: engine
+  split volumes ~476MB + packages ~2MB, well under the 1GB repo cap.

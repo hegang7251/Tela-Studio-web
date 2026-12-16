@@ -23,7 +23,8 @@
 ## 国内镜像下载（准备中）
 
 大陆用户没代理时 GitHub 可能下不动，可用 Gitee 镜像仓：
-https://gitee.com/mstzle/Tela-Studio-web （代码、教程、安装包同步一份）。
+https://gitee.com/mstzle/Tela-Studio-web （代码、教程同步一份）。
+安装包下载（Windows / Linux）：https://gitee.com/mstzle/Tela-Studio-web/releases/tag/v1.1.2
 一键脚本更新自动多源切换（GitHub 优先、连不上自动切 Gitee），
 引擎 cu134 包切 6 卷（90MiB/卷）放在 Gitee 发行版，脚本自动逐卷下载、合并并校验 SHA256；驱动太旧只能用 cu128 的回落 gh 镜像，建议更新驱动。模型下载已优先走魔搭 ModelScope
 （Comfy-Org/MiniMax-H3）国内源，失败再切 HF-Mirror。
