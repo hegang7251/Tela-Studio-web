@@ -158,3 +158,10 @@
 - Gitee mirror address filled in: gitee.com/mstzle/Tela-Studio-web for
   update fallback, engine zip from its fixed "engine" release tag.
   Repo creation and first sync pending the owner's authorization method.
+- Engine download chain for mainland users: official GitHub release
+  first, then Gitee split volumes (cu134 v0.5.20 zip, 476MB, split
+  into 6x90MiB parts under the 100MB attachment limit, resume via
+  curl.exe, merged and SHA256-verified, abort on mismatch), then gh
+  mirrors. cu128 (old drivers) falls back to mirrors; tutorial advises
+  updating the GPU driver. Split parts are the upstream sfumato-ai
+  official binary, unofficially redistributed with a manifest.

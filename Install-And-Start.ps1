@@ -24,7 +24,12 @@ $EngineVersion = "v0.5.20"
 # automatically fall back to it for users without a proxy.
 $GitHubRepoUrl = "https://github.com/hegang7251/Tela-Studio-web.git"
 $GiteeRepoUrl = "https://gitee.com/mstzle/Tela-Studio-web.git"
-$GiteeEngineBase = "https://gitee.com/mstzle/Tela-Studio-web/releases/download/engine"  # fixed "engine" release tag holding the current engine zip
+$GiteeEngineBase = "https://gitee.com/mstzle/Tela-Studio-web/releases/download/engine"  # fixed "engine" release tag
+# Gitee attachment limit is 100MB/file, so the cu134 engine zip is split
+# into 90MiB volumes there. Update these when the engine version bumps.
+$GiteeEngineSplitVersion = "v0.5.20"
+$GiteeEngineSplitParts = 6
+$GiteeEngineSplitSha256 = "51f6dfc75a0fed0338b61370accd031f584ac8974571079fe7e7d9a59490e8fc"
 function Resolve-LatestEngineVersion {
     # Cache the upstream check for 24h: no network, no surprise engine
     # re-download decision on every launch.
@@ -348,6 +353,57 @@ function Get-EngineVersion([string]$Exe) {
     return $null
 }
 
+function Get-EngineFromGiteeSplit([string]$ZipPath) {
+    # Download 90MiB volumes from the Gitee mirror release, resume partial
+    # volumes with curl.exe when available, merge, verify whole-zip SHA256.
+    $partDir = Join-Path $env:TEMP "tela-engine-parts"
+    New-Item -ItemType Directory -Force -Path $partDir | Out-Null
+    $partPaths = @()
+    for ($i = 1; $i -le $GiteeEngineSplitParts; $i++) {
+        $partName = "tela-engine-$GiteeEngineSplitVersion-cu134.part{0:D2}" -f $i
+        $partPath = Join-Path $partDir $partName
+        $partPaths += $partPath
+        $expected = if ($i -lt $GiteeEngineSplitParts) { 94371840 } else { 4365451 }
+        if ((Test-Path -LiteralPath $partPath) -and ((Get-Item -LiteralPath $partPath).Length -eq $expected)) {
+            Write-Host "分卷 $i/$GiteeEngineSplitParts 已下好，跳过。"
+            continue
+        }
+        $partUrl = "$GiteeEngineBase/$partName"
+        Write-Host "下载分卷 $i/$GiteeEngineSplitParts（Gitee 国内源）：$partName"
+        $ok = $false
+        if (Get-Command "curl.exe" -ErrorAction SilentlyContinue) {
+            & curl.exe -L --fail -C - -o $partPath $partUrl
+            $ok = ($LASTEXITCODE -eq 0)
+        }
+        if (-not $ok) {
+            try {
+                Invoke-WebRequest -UseBasicParsing -Uri $partUrl -OutFile $partPath -TimeoutSec 1800
+                $ok = $true
+            } catch { $ok = $false }
+        }
+        if (-not $ok -or -not (Test-Path -LiteralPath $partPath) -or ((Get-Item -LiteralPath $partPath).Length -ne $expected)) {
+            Write-Host "分卷 $i 下载失败，换下一个源（已下分卷保留，下次续下）。" -ForegroundColor Yellow
+            return $false
+        }
+    }
+    Write-Host "合并分卷并校验 SHA256..."
+    $out = [System.IO.File]::Create($ZipPath)
+    try {
+        foreach ($partPath in $partPaths) {
+            $bytes = [System.IO.File]::ReadAllBytes($partPath)
+            $out.Write($bytes, 0, $bytes.Length)
+        }
+    } finally { $out.Close() }
+    $hash = (Get-FileHash -LiteralPath $ZipPath -Algorithm SHA256).Hash.ToLower()
+    if ($hash -ne $GiteeEngineSplitSha256) {
+        Write-Host "引擎包 SHA256 校验失败，已停住不解压。请删除 $partDir 后重新双击脚本。" -ForegroundColor Red
+        Remove-Item -LiteralPath $ZipPath -Force -ErrorAction SilentlyContinue
+        return $false
+    }
+    Write-Host "SHA256 校验通过。" -ForegroundColor Green
+    return $true
+}
+
 function Install-Engine {
     $exe = Join-Path $RootDir "bin\tela.exe"
     if (Test-Path -LiteralPath $exe -PathType Leaf) {
@@ -401,9 +457,24 @@ function Install-Engine {
         $zipPath = Join-Path $env:TEMP $zipName
         $url = "https://github.com/sfumato-ai/tela/releases/download/$EngineVersion/$zipName"
         $downloaded = $false
-        $engineUrls = @($url, "https://ghfast.top/$url", "https://gh-proxy.com/$url")
-        if ($GiteeEngineBase) { $engineUrls = @("$GiteeEngineBase/$zipName") + $engineUrls }
+        # 1) official GitHub release
+        try {
+            Write-Host "下载（官方源）：$url"
+            Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $zipPath -TimeoutSec 1800
+            if ((Test-Path -LiteralPath $zipPath) -and ((Get-Item -LiteralPath $zipPath).Length -gt 1MB)) {
+                $downloaded = $true
+            }
+        } catch {
+            Write-Host "官方源失败，换国内源..." -ForegroundColor Yellow
+        }
+        # 2) Gitee split volumes (cu134 only; cu128 falls through to mirrors)
+        if (-not $downloaded -and $cuda -eq "cu134" -and $EngineVersion -eq $GiteeEngineSplitVersion) {
+            $downloaded = Get-EngineFromGiteeSplit $zipPath
+        }
+        # 3) gh mirrors
+        $engineUrls = @("https://ghfast.top/$url", "https://gh-proxy.com/$url")
         foreach ($tryUrl in $engineUrls) {
+            if ($downloaded) { break }
             Write-Host "下载：$tryUrl"
             try {
                 Invoke-WebRequest -UseBasicParsing -Uri $tryUrl -OutFile $zipPath -TimeoutSec 1800
