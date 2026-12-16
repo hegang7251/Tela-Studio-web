@@ -146,3 +146,12 @@
   list; existing single config and saved profiles migrate unchanged,
   keys stay in local studio_config.json only. Image/video tags are for
   classification/filtering; AI writing/analysis calls text/vision models.
+- Multi-source download prep for a Gitee mirror: launcher update and
+  engine download now read source URLs from top variables
+  ($GitHubRepoUrl / $GiteeRepoUrl / $GiteeEngineBase, Gitee empty until
+  the mirror repo exists); update fetch falls back GitHub -> Gitee ->
+  gh mirrors, ZIP first-run fetch also falls back to Gitee, engine zip
+  tries the Gitee release asset first when configured. Model downloads
+  already prefer ModelScope (Comfy-Org/MiniMax-H3) with HF-Mirror
+  fallback. README-一键安装.md gained a domestic-mirror section
+  (placeholder until the Gitee account/repo is ready).

@@ -19,6 +19,12 @@ try { Start-Transcript -Path (Join-Path $RootDir "launcher.log") -Append | Out-N
 # Engine version is resolved at runtime from the upstream latest release;
 # this is only an offline fallback.
 $EngineVersion = "v0.5.20"
+# Download sources (multi-source fallback). GitHub first; when the Gitee
+# mirror exists, fill in its URLs here and updates/engine downloads will
+# automatically fall back to it for users without a proxy.
+$GitHubRepoUrl = "https://github.com/hegang7251/Tela-Studio-web.git"
+$GiteeRepoUrl = ""          # TODO: https://gitee.com/<account>/Tela-Studio-web.git
+$GiteeEngineBase = ""       # TODO: https://gitee.com/<account>/Tela-Studio-web/releases/download/<tag>
 function Resolve-LatestEngineVersion {
     # Cache the upstream check for 24h: no network, no surprise engine
     # re-download decision on every launch.
@@ -77,7 +83,7 @@ function Confirm-StartWithOldVersion([string]$Reason) {
 function Update-FromGitHub {
     # Auto-update Studio UI files from the owner's repo before starting.
     # Engine (bin/), config and outputs are gitignored and never touched.
-    $repoUrl = "https://github.com/hegang7251/Tela-Studio-web.git"
+    $repoUrl = $GitHubRepoUrl
     if (-not (Get-Command "git.exe" -ErrorAction SilentlyContinue)) {
         Confirm-StartWithOldVersion "没找到 git，无法自动更新。请安装 Git for Windows 后重新双击脚本。"
         return
@@ -125,7 +131,10 @@ function Update-FromGitHub {
                     return
                 }
             }
-            foreach ($mirror in @("https://ghfast.top/$repoUrl", "https://gh-proxy.com/$repoUrl")) {
+            $mirrors = @()
+            if ($GiteeRepoUrl) { $mirrors += $GiteeRepoUrl }
+            $mirrors += @("https://ghfast.top/$repoUrl", "https://gh-proxy.com/$repoUrl")
+            foreach ($mirror in $mirrors) {
                 Write-Host "直连失败，换镜像重试：$mirror" -ForegroundColor Yellow
                 git @gitProxyArgs fetch --no-tags $mirror main
                 if ($LASTEXITCODE -eq 0) {
@@ -152,8 +161,15 @@ function Update-FromGitHub {
         $remotes = git remote
         if ($remotes -notcontains "origin") { git remote add origin $repoUrl }
         git @gitProxyArgs fetch origin main
+        if ($LASTEXITCODE -ne 0 -and $GiteeRepoUrl) {
+            Write-Host "GitHub 拉取失败，换 Gitee 镜像重试：$GiteeRepoUrl" -ForegroundColor Yellow
+            git @gitProxyArgs fetch $GiteeRepoUrl main
+            if ($LASTEXITCODE -eq 0) {
+                git update-ref refs/remotes/origin/main FETCH_HEAD
+            }
+        }
         if ($LASTEXITCODE -ne 0) {
-            Confirm-StartWithOldVersion "拉取仓库失败：私有仓库需要 GitHub 登录。请先在浏览器登录 GitHub 后重试，或手动下载 ZIP 覆盖文件。"
+            Confirm-StartWithOldVersion "拉取仓库失败：请检查网络/代理后重试，或手动下载 ZIP 覆盖文件。"
             return
         }
         $cfgFile = Join-Path $RootDir "studio_config.json"
@@ -385,7 +401,9 @@ function Install-Engine {
         $zipPath = Join-Path $env:TEMP $zipName
         $url = "https://github.com/sfumato-ai/tela/releases/download/$EngineVersion/$zipName"
         $downloaded = $false
-        foreach ($tryUrl in @($url, "https://ghfast.top/$url", "https://gh-proxy.com/$url")) {
+        $engineUrls = @($url, "https://ghfast.top/$url", "https://gh-proxy.com/$url")
+        if ($GiteeEngineBase) { $engineUrls = @("$GiteeEngineBase/$zipName") + $engineUrls }
+        foreach ($tryUrl in $engineUrls) {
             Write-Host "下载：$tryUrl"
             try {
                 Invoke-WebRequest -UseBasicParsing -Uri $tryUrl -OutFile $zipPath -TimeoutSec 1800
