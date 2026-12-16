@@ -155,3 +155,6 @@
   already prefer ModelScope (Comfy-Org/MiniMax-H3) with HF-Mirror
   fallback. README-一键安装.md gained a domestic-mirror section
   (placeholder until the Gitee account/repo is ready).
+- Gitee mirror address filled in: gitee.com/mstzle/Tela-Studio-web for
+  update fallback, engine zip from its fixed "engine" release tag.
+  Repo creation and first sync pending the owner's authorization method.

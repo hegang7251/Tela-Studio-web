@@ -23,8 +23,8 @@ $EngineVersion = "v0.5.20"
 # mirror exists, fill in its URLs here and updates/engine downloads will
 # automatically fall back to it for users without a proxy.
 $GitHubRepoUrl = "https://github.com/hegang7251/Tela-Studio-web.git"
-$GiteeRepoUrl = ""          # TODO: https://gitee.com/<account>/Tela-Studio-web.git
-$GiteeEngineBase = ""       # TODO: https://gitee.com/<account>/Tela-Studio-web/releases/download/<tag>
+$GiteeRepoUrl = "https://gitee.com/mstzle/Tela-Studio-web.git"
+$GiteeEngineBase = "https://gitee.com/mstzle/Tela-Studio-web/releases/download/engine"  # fixed "engine" release tag holding the current engine zip
 function Resolve-LatestEngineVersion {
     # Cache the upstream check for 24h: no network, no surprise engine
     # re-download decision on every launch.

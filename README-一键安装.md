@@ -22,9 +22,10 @@
 
 ## 国内镜像下载（准备中）
 
-大陆用户没代理时 GitHub 可能下不动。Gitee 镜像仓正在准备，建好后这里会放镜像地址：
-代码、教程和安装包在 Gitee 同步一份，一键脚本更新也会自动多源切换
-（GitHub 优先、连不上自动切 Gitee）。模型下载已优先走魔搭 ModelScope
+大陆用户没代理时 GitHub 可能下不动，可用 Gitee 镜像仓：
+https://gitee.com/mstzle/Tela-Studio-web （代码、教程、安装包同步一份）。
+一键脚本更新自动多源切换（GitHub 优先、连不上自动切 Gitee），
+引擎包也优先从 Gitee 下载。模型下载已优先走魔搭 ModelScope
 （Comfy-Org/MiniMax-H3）国内源，失败再切 HF-Mirror。
 
 ## 说明
