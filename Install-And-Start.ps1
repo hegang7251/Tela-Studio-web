@@ -26,9 +26,9 @@ $GitHubRepoUrl = "https://github.com/hegang7251/Tela-Studio-web.git"
 $GiteeRepoUrl = "https://gitee.com/mstzle/Tela-Studio-web.git"
 $GiteeEngineBase = "https://gitee.com/mstzle/Tela-Studio-web/releases/download/engine"  # fixed "engine" release tag
 # Gitee attachment limit is 100MB/file, so the cu134 engine zip is split
-# into 30MiB volumes there (90MiB uploads kept getting cut). Update these when the engine version bumps.
+# into 90MiB volumes there. Update these when the engine version bumps.
 $GiteeEngineSplitVersion = "v0.5.20"
-$GiteeEngineSplitParts = 16
+$GiteeEngineSplitParts = 6
 $GiteeEngineSplitSha256 = "51f6dfc75a0fed0338b61370accd031f584ac8974571079fe7e7d9a59490e8fc"
 function Resolve-LatestEngineVersion {
     # Cache the upstream check for 24h: no network, no surprise engine
@@ -354,7 +354,7 @@ function Get-EngineVersion([string]$Exe) {
 }
 
 function Get-EngineFromGiteeSplit([string]$ZipPath) {
-    # Download 30MiB volumes from the Gitee mirror release, resume partial
+    # Download 90MiB volumes from the Gitee mirror release, resume partial
     # volumes with curl.exe when available, merge, verify whole-zip SHA256.
     $partDir = Join-Path $env:TEMP "tela-engine-parts"
     New-Item -ItemType Directory -Force -Path $partDir | Out-Null
@@ -363,7 +363,7 @@ function Get-EngineFromGiteeSplit([string]$ZipPath) {
         $partName = "tela-engine-$GiteeEngineSplitVersion-cu134.part{0:D2}" -f $i
         $partPath = Join-Path $partDir $partName
         $partPaths += $partPath
-        $expected = if ($i -lt $GiteeEngineSplitParts) { 31457280 } else { 4365451 }
+        $expected = if ($i -lt $GiteeEngineSplitParts) { 94371840 } else { 4365451 }
         if ((Test-Path -LiteralPath $partPath) -and ((Get-Item -LiteralPath $partPath).Length -eq $expected)) {
             Write-Host "分卷 $i/$GiteeEngineSplitParts 已下好，跳过。"
             continue

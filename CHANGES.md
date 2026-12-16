@@ -172,3 +172,6 @@
 - Engine split volumes resized to 30MiB x16: 90MiB attachment uploads
   to Gitee were repeatedly cut mid-transfer (SSL EOF), 30MiB parts go
   through. Script part count/sizes updated to match.
+- Engine split volumes back to 90MiB x6: API attachment uploads of
+  large parts kept getting cut, but web-UI upload works (~1-2 min per
+  part), so parts are uploaded through the Gitee release edit page.
