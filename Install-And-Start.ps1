@@ -404,6 +404,42 @@ function Get-EngineFromGiteeSplit([string]$ZipPath) {
     return $true
 }
 
+function Confirm-EngineUpdate([string]$Current, [string]$Latest) {
+    # Existing engine: user decides. Default/timeout/non-interactive = keep.
+    Write-Host ""
+    Write-Host "检测到 tela 引擎有新版：当前 v$Current，可更新到 $Latest。" -ForegroundColor Yellow
+    Write-Host "按 Y 更新引擎（约 476MB，更新前自动备份旧引擎，失败自动恢复）；"
+    Write-Host "按 N 或直接等待 30 秒：不更新，用现有引擎直接启动。"
+    try {
+        $deadline = (Get-Date).AddSeconds(30)
+        while ((Get-Date) -lt $deadline) {
+            if ([Console]::KeyAvailable) {
+                $key = [Console]::ReadKey($true).KeyChar
+                if ($key -match "^[Yy]$") { Write-Host "已选择：更新引擎。"; return $true }
+                Write-Host "已选择：不更新，用现有引擎启动。"
+                return $false
+            }
+            Start-Sleep -Milliseconds 200
+        }
+        Write-Host "30 秒无输入，默认不更新，用现有引擎启动。"
+    } catch {
+        Write-Host "非交互环境，默认不更新，用现有引擎启动。"
+    }
+    return $false
+}
+
+function Restore-EngineBackup {
+    if ($script:EngineBackupDir -and (Test-Path -LiteralPath $script:EngineBackupDir)) {
+        Write-Host "正在恢复旧引擎备份..." -ForegroundColor Yellow
+        $binDir = Join-Path $RootDir "bin"
+        if (Test-Path -LiteralPath $binDir) { Remove-Item -LiteralPath $binDir -Recurse -Force -ErrorAction SilentlyContinue }
+        Move-Item -LiteralPath $script:EngineBackupDir -Destination $binDir -Force
+        $script:EngineBackupDir = ""
+        return (Test-Path -LiteralPath (Join-Path $binDir "tela.exe") -PathType Leaf)
+    }
+    return $false
+}
+
 function Install-Engine {
     $exe = Join-Path $RootDir "bin\tela.exe"
     if (Test-Path -LiteralPath $exe -PathType Leaf) {
@@ -430,7 +466,17 @@ function Install-Engine {
             Write-Host "tela 引擎版本 v$cur，已是最新。" -ForegroundColor Green
             return $true
         } else {
+            if (-not (Confirm-EngineUpdate "$cur" $EngineVersion)) {
+                Write-Host "tela 引擎保持 v$cur，直接启动。" -ForegroundColor Green
+                return $true
+            }
             Write-Host "tela 引擎当前 v$cur，正在升级到 $EngineVersion..." -ForegroundColor Yellow
+            $script:EngineBackupDir = Join-Path $RootDir "bin.bak-$cur"
+            if (Test-Path -LiteralPath $script:EngineBackupDir) {
+                Remove-Item -LiteralPath $script:EngineBackupDir -Recurse -Force -ErrorAction SilentlyContinue
+            }
+            Copy-Item -LiteralPath (Join-Path $RootDir "bin") -Destination $script:EngineBackupDir -Recurse -Force
+            Write-Host "旧引擎已备份到 bin.bak-$cur，更新失败会自动恢复。"
         }
         # fall through to download; existing-engine reuse is skipped below
         $script:SkipEngineReuse = $true
@@ -488,6 +534,10 @@ function Install-Engine {
         }
         if (-not $downloaded) {
             Write-Host "引擎下载失败（直连和镜像都失败）。" -ForegroundColor Red
+            if (Restore-EngineBackup) {
+                Write-Host "已恢复旧引擎，继续启动。" -ForegroundColor Yellow
+                return $true
+            }
             Write-Host "可以手动下载 $zipName 放到本文件夹后重新双击启动脚本：$url" -ForegroundColor Yellow
             return $false
         }
@@ -502,6 +552,7 @@ function Install-Engine {
             Select-Object -First 1
         if (-not $found) {
             Write-Host "引擎压缩包里没找到 bin\tela.exe。" -ForegroundColor Red
+            if (Restore-EngineBackup) { return $true }
             return $false
         }
         $engineRoot = Split-Path -Parent (Split-Path -Parent $found.FullName)
@@ -514,9 +565,21 @@ function Install-Engine {
         Remove-Item -LiteralPath $extractDir -Recurse -Force -ErrorAction SilentlyContinue
     }
     if (Test-Path -LiteralPath $exe -PathType Leaf) {
+        $newVer = Get-EngineVersion $exe
+        if ($script:EngineBackupDir -and $newVer -and ($newVer -lt [version]($EngineVersion.TrimStart("v")))) {
+            Write-Host "更新后引擎版本 v$newVer 低于目标 $EngineVersion，恢复旧引擎。" -ForegroundColor Red
+            if (Restore-EngineBackup) { return $true }
+            return $false
+        }
         Set-Content -LiteralPath (Join-Path $RootDir "bin\.tela-version") -Value $EngineVersion -Encoding ASCII
+        if ($script:EngineBackupDir -and (Test-Path -LiteralPath $script:EngineBackupDir)) {
+            Remove-Item -LiteralPath $script:EngineBackupDir -Recurse -Force -ErrorAction SilentlyContinue
+            $script:EngineBackupDir = ""
+            Write-Host "引擎更新完成并校验通过，旧引擎备份已清理。" -ForegroundColor Green
+        }
         return $true
     }
+    if (Restore-EngineBackup) { return $true }
     return $false
 }
 

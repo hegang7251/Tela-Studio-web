@@ -175,3 +175,9 @@
 - Engine split volumes back to 90MiB x6: API attachment uploads of
   large parts kept getting cut, but web-UI upload works (~1-2 min per
   part), so parts are uploaded through the Gitee release edit page.
+- Launcher engine update is now user-chosen: with an existing engine,
+  startup shows current vs latest version and asks (Y updates with
+  old-engine backup + auto-restore on failure + post-update version
+  check; N / 30s timeout / non-interactive keeps the current engine).
+  Fresh installs with no engine still auto-download the latest via the
+  existing domestic chain. UI incremental auto-update unchanged.
