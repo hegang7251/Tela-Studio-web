@@ -181,3 +181,8 @@
   check; N / 30s timeout / non-interactive keeps the current engine).
   Fresh installs with no engine still auto-download the latest via the
   existing domestic chain. UI incremental auto-update unchanged.
+- Fix forced engine upgrade: Confirm-EngineUpdate now flushes buffered
+  keystrokes before asking, ignores every key except Y/N (stray Enter
+  no longer decides), and warns when the target is newer than the
+  tested engine version (v0.5.22). The "bin empty/missing" auto-repair
+  message no longer prints during a user-chosen upgrade.

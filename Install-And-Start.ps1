@@ -19,6 +19,7 @@ try { Start-Transcript -Path (Join-Path $RootDir "launcher.log") -Append | Out-N
 # Engine version is resolved at runtime from the upstream latest release;
 # this is only an offline fallback.
 $EngineVersion = "v0.5.20"
+$TestedEngineVersion = "v0.5.22"  # newest engine version verified with this UI
 # Download sources (multi-source fallback). GitHub first; when the Gitee
 # mirror exists, fill in its URLs here and updates/engine downloads will
 # automatically fall back to it for users without a proxy.
@@ -405,23 +406,33 @@ function Get-EngineFromGiteeSplit([string]$ZipPath) {
 }
 
 function Confirm-EngineUpdate([string]$Current, [string]$Latest) {
-    # Existing engine: user decides. Default/timeout/non-interactive = keep.
+    # Existing engine: user decides. Flush any buffered keystrokes first
+    # (double-click / earlier prompts), ignore every key except Y/N,
+    # 30s timeout or non-interactive = keep current engine.
     Write-Host ""
-    Write-Host "检测到 tela 引擎有新版：当前 v$Current，可更新到 $Latest。" -ForegroundColor Yellow
-    Write-Host "按 Y 更新引擎（约 476MB，更新前自动备份旧引擎，失败自动恢复）；"
-    Write-Host "按 N 或直接等待 30 秒：不更新，用现有引擎直接启动。"
+    Write-Host "==================================================" -ForegroundColor Yellow
+    Write-Host "  tela 引擎有新版：当前 v$Current，可更新到 $Latest" -ForegroundColor Yellow
+    if ([version]($Latest.TrimStart("v")) -gt [version]($TestedEngineVersion.TrimStart("v"))) {
+        Write-Host "  注意：$Latest 高于已实测版 $TestedEngineVersion，未经实测。" -ForegroundColor Yellow
+    }
+    Write-Host "  按 Y 更新（约 476MB，先备份旧引擎，失败自动恢复）" -ForegroundColor Yellow
+    Write-Host "  按 N 或等待 30 秒：不更新，用现有引擎直接启动" -ForegroundColor Yellow
+    Write-Host "==================================================" -ForegroundColor Yellow
     try {
+        while ([Console]::KeyAvailable) { [void][Console]::ReadKey($true) }
+        Start-Sleep -Milliseconds 500
+        while ([Console]::KeyAvailable) { [void][Console]::ReadKey($true) }
         $deadline = (Get-Date).AddSeconds(30)
         while ((Get-Date) -lt $deadline) {
             if ([Console]::KeyAvailable) {
                 $key = [Console]::ReadKey($true).KeyChar
                 if ($key -match "^[Yy]$") { Write-Host "已选择：更新引擎。"; return $true }
-                Write-Host "已选择：不更新，用现有引擎启动。"
-                return $false
+                if ($key -match "^[Nn]$") { Write-Host "已选择：不更新，用现有引擎启动。"; return $false }
+                # any other key (Enter, space, stray input): ignore, keep waiting
             }
             Start-Sleep -Milliseconds 200
         }
-        Write-Host "30 秒无输入，默认不更新，用现有引擎启动。"
+        Write-Host "30 秒无选择，默认不更新，用现有引擎启动。"
     } catch {
         Write-Host "非交互环境，默认不更新，用现有引擎启动。"
     }
@@ -481,7 +492,8 @@ function Install-Engine {
         # fall through to download; existing-engine reuse is skipped below
         $script:SkipEngineReuse = $true
     }
-    if (Test-Path -LiteralPath (Join-Path $RootDir "bin") -PathType Container) {
+    if (-not $script:SkipEngineReuse -and -not (Test-Path -LiteralPath $exe -PathType Leaf) -and
+        (Test-Path -LiteralPath (Join-Path $RootDir "bin") -PathType Container)) {
         Write-Host "检测到 bin 文件夹为空/引擎缺失，正在自动修复（下载官方 tela 引擎）..." -ForegroundColor Yellow
     }
 
