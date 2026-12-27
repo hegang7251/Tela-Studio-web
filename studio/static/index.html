@@ -2213,14 +2213,8 @@
           </details>
           <div id="pVidPromptWrap">
             <div class="lbl"><span>正向提示词</span><label style="font-weight:400;display:flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="pvKeepRaw" checked /> 保持原剧本纯净（不自动拼接英文前缀）</label></div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px;">
-              <button type="button" class="btn btn-sm" id="vidPromptModeBtn" onclick="togglePromptMode('video')">切换新手模式</button>
-              <select id="vidAiModelSel" style="max-width:220px;background:var(--surface);padding:5px 8px;font-size:12px;" onchange="onAiModelSelChange(this.value)" title="AI 写词要用的模型（设置→大模型 API 已保存）"></select>
-              <button type="button" class="btn btn-sm btn-blue" onclick="aiVideoPrompt(this)">AI 写词</button>
-            </div>
             <textarea id="pVidPrompt" rows="4" placeholder="支持中文精细分镜脚本、|| 切镜符或官方 H3 英文三段/六段式..." oninput="syncVidField('prompt', this.value)" onblur="captureDraftPrompt('video', this.value)"></textarea>
-            <div id="vidPromptBoxes" class="stack hidden" style="gap:7px;"></div>
-            <details class="ph-fold" data-prompt-kind="video">
+                        <details class="ph-fold" data-prompt-kind="video">
               <summary><span class="ph-sum-l">提示词复用 <span class="sub mono ph-cnt"></span></span><button type="button" class="btn btn-sm" style="padding:2px 8px;font-size:11px;" onclick="event.preventDefault();event.stopPropagation();saveCurrentPrompt('video', this)">+ 保存当前</button></summary>
               <div class="ph-body"></div>
             </details>
@@ -3219,14 +3213,8 @@
             </div>
           </div>
           <div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px;">
-              <button type="button" class="btn btn-sm" id="imgPromptModeBtn" onclick="togglePromptMode('image')">切换新手模式</button>
-              <select id="imgAiModelSel" style="max-width:220px;background:var(--surface);padding:5px 8px;font-size:12px;" onchange="onAiModelSelChange(this.value)" title="AI 写词要用的模型（设置→大模型 API 已保存）"></select>
-              <button type="button" class="btn btn-sm btn-blue" onclick="aiImagePrompt(this)">AI 写词</button>
-            </div>
             <textarea id="pImgPrompt" rows="4" placeholder="中近景光学人像或商业海报描述，支持中英文及 <Picture 1..9>..." oninput="syncImgField('prompt', this.value)" onblur="captureDraftPrompt('image', this.value)"></textarea>
-            <div id="imgPromptBoxes" class="stack hidden" style="gap:7px;"></div>
-            <details class="ph-fold" data-prompt-kind="image">
+                        <details class="ph-fold" data-prompt-kind="image">
               <summary><span class="ph-sum-l">提示词复用 <span class="sub mono ph-cnt"></span></span><button type="button" class="btn btn-sm" style="padding:2px 8px;font-size:11px;" onclick="event.preventDefault();event.stopPropagation();saveCurrentPrompt('image', this)">+ 保存当前</button></summary>
               <div class="ph-body"></div>
             </details>
@@ -3815,6 +3803,18 @@
         </div>
         <div id="mgrExtraDirsList" style="display:flex;flex-direction:column;gap:6px;"></div>
       </div>
+      <div style="border:1px solid var(--line);border-radius:11px;padding:12px 14px;background:var(--soft);display:flex;flex-direction:column;gap:8px;">
+        <div class="lbl" style="margin:0;">
+          <span>从 ComfyUI 导入</span>
+          <span class="sub">选 ComfyUI 的 models 目录，扫描后只列主模型勾选；登记引用只记路径不占双份硬盘，拉取复制才复制到 Tela 目录；配套 clip/VAE 一并检查，缺失可自动/手动下载</span>
+        </div>
+        <div style="display:flex;gap:7px;">
+          <input type="text" id="mgrComfyDirInput" placeholder="ComfyUI models 目录（如 E:\ComfyUI_windows_portable\ComfyUI\models）" style="flex:1;background:var(--surface);" />
+          <button type="button" class="btn btn-sm" onclick="browseFolder('mgrComfyDirInput')">浏览</button>
+          <button type="button" class="btn btn-sm btn-blue" id="mgrComfyScanBtn" onclick="scanComfyModels(this)">扫描主模型</button>
+        </div>
+        <div id="mgrComfyScanResult" style="display:flex;flex-direction:column;gap:6px;font-size:12px;"></div>
+      </div>
 
       <!-- 4 Playstyle Cards (2x2) -->
       <div>
@@ -3964,18 +3964,6 @@
             <button type="button" class="btn btn-sm btn-blue" onclick="addExtraModelDir('cfgExtraDirInput')">添加目录</button>
           </div>
           <div id="cfgExtraDirsList" style="display:flex;flex-direction:column;gap:6px;"></div>
-        </div>
-        <div style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--soft);display:flex;flex-direction:column;gap:7px;">
-          <div class="lbl" style="margin:0;">
-            <span>从 ComfyUI 拉取模型</span>
-            <span class="sub">选 ComfyUI 的 models 目录，扫描后只列主模型，勾选拉取，配套文本编码器/VAE 一并处理</span>
-          </div>
-          <div style="display:flex;gap:7px;">
-            <input type="text" id="cfgComfyDirInput" placeholder="ComfyUI models 目录（如 E:\ComfyUI_windows_portable\ComfyUI\models）" style="flex:1;background:var(--surface);" />
-            <button type="button" class="btn btn-sm" onclick="browseFolder('cfgComfyDirInput')">浏览</button>
-            <button type="button" class="btn btn-sm btn-blue" onclick="scanComfyModels(this)">扫描主模型</button>
-          </div>
-          <div id="cfgComfyScanResult" style="display:flex;flex-direction:column;gap:6px;font-size:12px;"></div>
         </div>
         <div class="g2" style="align-items:start;">
           <div>
@@ -6062,6 +6050,7 @@ function setTask(t) {
   mountStage();
   if (mode === 'pro') { renderProRail(); resetSteps(t); }
   syncBatchUiFromState();
+  renderAllPromptAnchors(); loadAiModelSelects(); renderQuickResRow();
   updateBeginnerSyncBanner();
   schedulePreview(true);
   syncLayoutStickyOffsets();
@@ -6092,6 +6081,7 @@ function setSwapEngine(eng, opts = {}) {
   const prevEng = state.swap.engine || 'ref2va';
   const nextEng = ['ref2va', 'viggle_swap', 'viggle_edit'].includes(eng) ? eng : 'ref2va';
   state.swap.engine = nextEng;
+  if (typeof renderAllPromptAnchors === 'function') { renderAllPromptAnchors(); loadAiModelSelects(); }
   const isRemake = nextEng === 'viggle_swap' || nextEng === 'viggle_edit';
   const isEdit = nextEng === 'viggle_edit';
 
@@ -6367,6 +6357,7 @@ function setShotsMode(m, opts = {}) {
 
 function setVidSubmode(sub) {
   state.video.submode = sub;
+  if (typeof renderAllPromptAnchors === 'function') { renderAllPromptAnchors(); loadAiModelSelects(); }
   document.querySelectorAll('#bVidSubSeg .seg-item, #pVidSubSeg .seg-item').forEach(b => b.classList.toggle('active', b.dataset.val === sub));
   const subHints = {
     standard: '适用：纯文生视频，或单张参考图延展生成（I2VA）。',
@@ -9129,123 +9120,206 @@ async function detectSwapGuideCuts() {
 }
 
 
-/* ===== 新手/专家提示词模式 + AI 写词模型选择 + ComfyUI 模型拉取 ===== */
-const PROMPT_BOX_DEFS = [
-  ['scene', '画面', '画面描述：谁、在哪、穿什么、什么光线，如：一个女孩在海边，夕阳'],
-  ['camera', '镜头', '镜头：如：中景跟拍，慢慢推近'],
-  ['action', '动作表情', '动作表情：如：笑着跑向镜头，挥手'],
-  ['dialogue', '对白', '对白：角色说：“……”，没台词填“无对话”'],
-  ['sound', '声音', '背景音乐/声音：如：轻快钢琴，无人声，只有海浪声'],
-  ['subtitle', '字幕与时长', '字幕与时长：如：无字幕，5秒'],
-];
-const promptModeState = {
-  video: localStorage.getItem('tela_prompt_mode_video') || 'expert',
-  image: localStorage.getItem('tela_prompt_mode_image') || 'expert',
+/* ===== 每模块新手/专家提示词 + AI 大白话写词 + ComfyUI 导入(模型管家) + 生成上方分辨率/时长 ===== */
+const MODULE_BOX_DEFS = {
+  t2v: [
+    ['scene', '画面', '画面描述：谁、在哪、穿什么、什么光线，如：一个女孩在海边，夕阳'],
+    ['camera', '镜头', '镜头：如：中景跟拍，慢慢推近'],
+    ['action', '动作表情', '动作表情：如：笑着跑向镜头，挥手'],
+    ['dialogue', '对白', '对白：角色说：“……”，没台词填“无对话”'],
+    ['sound', '声音', '背景音乐/声音：如：轻快钢琴，无人声，只有海浪声'],
+    ['subtitle', '字幕与时长', '字幕与时长：如：无字幕，5秒'],
+  ],
+  i2v: [
+    ['action', '动作表情', '动作表情（重点）：画面里的人接下来做什么，如：转头微笑，头发被风吹起'],
+    ['camera', '镜头', '镜头（重点）：如：固定机位，轻微推近'],
+    ['sound', '声音', '背景音乐/声音：如：轻快钢琴，无人声'],
+    ['scene', '画面补充', '画面补充（可留空，参考图已有画面，提示词压短）：只写要变的部分'],
+    ['subtitle', '字幕与时长', '字幕与时长：如：无字幕，5秒'],
+  ],
+  swap: [
+    ['person', '人物描述', '人物描述：换成什么样的人，如：40岁短发男人，黑夹克'],
+    ['keep', '保留什么', '保留什么：如：保留原动作、背景、服装款式不变'],
+    ['change', '改什么', '改什么：如：只换脸和发型，其他不动'],
+  ],
+  edit: [
+    ['change', '改什么', '改什么：如：移除山坡上的风力发电机'],
+    ['keep', '保留什么', '保留什么：如：保持天空光线与镜头运动不变'],
+  ],
+  image: [
+    ['scene', '画面', '画面：谁、在哪、穿什么，如：穿红裙子的女孩站在樱花树下'],
+    ['style', '风格', '风格：如：写实摄影 / 电影感 / 插画'],
+    ['light', '光线', '光线：如：黄昏侧光，柔和'],
+    ['comp', '构图', '构图：如：中近景，人物居中，留白'],
+  ],
 };
-function promptBoxValues(kind) {
+const ALL_BOX_LABELS = [...new Set(Object.values(MODULE_BOX_DEFS).flat().map(d => d[1]))];
+const PROMPT_ANCHORS = [
+  { ta: 'pVidPrompt', kind: 'video' }, { ta: 'bVidPrompt', kind: 'video' },
+  { ta: 'pSwapCustomPrompt', kind: 'swap' }, { ta: 'bSwapEditPrompt', kind: 'swap' },
+  { ta: 'pImgPrompt', kind: 'image' }, { ta: 'bImgPrompt', kind: 'image' },
+];
+function moduleKeyOf(kind) {
+  if (kind === 'video') {
+    const sub = state.video.submode || 'standard';
+    return sub === 'inpaint' ? 'edit' : (['multiref', 'fl2va'].includes(sub) ? 'i2v' : 't2v');
+  }
+  if (kind === 'swap') return state.swap.engine === 'viggle_edit' ? 'edit' : 'swap';
+  return 'image';
+}
+function getModulePrompt(kind) {
+  return kind === 'video' ? (state.video.prompt || '')
+    : kind === 'image' ? (state.image.prompt || '') : (state.swap.customPrompt || '');
+}
+function setModulePrompt(kind, text) {
+  if (kind === 'video') syncVidField('prompt', text);
+  else if (kind === 'image') syncImgField('prompt', text);
+  else syncSwapField('customPrompt', text);
+}
+function promptModeOf(kind) {
+  return localStorage.getItem('tela_prompt_mode_' + moduleKeyOf(kind)) || 'expert';
+}
+function boxValues(anchorTa, defs) {
   const vals = {};
-  for (const [key] of PROMPT_BOX_DEFS) {
-    const el = document.getElementById(kind + 'Box_' + key);
+  for (const [key] of defs) {
+    const el = document.getElementById(anchorTa + 'Box_' + key);
     vals[key] = el ? el.value.trim() : '';
   }
   return vals;
 }
-function composePromptBoxes(kind) {
-  const vals = promptBoxValues(kind);
-  return PROMPT_BOX_DEFS.filter(([key]) => vals[key])
-    .map(([key, label]) => `【${label}】${vals[key]}`).join('\n');
+function composeBoxes(anchorTa, defs) {
+  const vals = boxValues(anchorTa, defs);
+  return defs.filter(([key]) => vals[key]).map(([key, label]) => `【${label}】${vals[key]}`).join('\n');
 }
-function splitPromptToBoxes(kind, text) {
+function splitToBoxes(anchorTa, defs, text) {
   const vals = {};
-  let rest = String(text || '');
   let matched = false;
-  for (const [key, label] of PROMPT_BOX_DEFS) {
-    const re = new RegExp('【' + label + '】([\\s\\S]*?)(?=【(?:画面|镜头|动作表情|对白|声音|字幕与时长)】|$)');
-    const m = rest.match(re);
+  for (const [key, label] of defs) {
+    const re = new RegExp('【' + label + '】([\\s\\S]*?)(?=【(?:' + ALL_BOX_LABELS.join('|') + ')】|$)');
+    const m = String(text || '').match(re);
     if (m) { vals[key] = m[1].trim(); matched = true; }
   }
-  if (!matched) vals.scene = rest.trim();
-  for (const [key] of PROMPT_BOX_DEFS) {
-    const el = document.getElementById(kind + 'Box_' + key);
+  if (!matched && defs.length) vals[defs[0][0]] = String(text || '').trim();
+  for (const [key] of defs) {
+    const el = document.getElementById(anchorTa + 'Box_' + key);
     if (el) el.value = vals[key] || '';
   }
 }
-function onPromptBoxInput(kind) {
-  const text = composePromptBoxes(kind);
-  if (kind === 'video') syncVidField('prompt', text); else syncImgField('prompt', text);
+function onModuleBoxInput(anchorTa, kind) {
+  const defs = MODULE_BOX_DEFS[moduleKeyOf(kind)];
+  setModulePrompt(kind, composeBoxes(anchorTa, defs));
 }
-function renderPromptMode(kind) {
-  const beginner = promptModeState[kind] === 'beginner';
-  const btn = document.getElementById(kind === 'video' ? 'vidPromptModeBtn' : 'imgPromptModeBtn');
-  const ta = document.getElementById(kind === 'video' ? 'pVidPrompt' : 'pImgPrompt');
-  const box = document.getElementById(kind === 'video' ? 'vidPromptBoxes' : 'imgPromptBoxes');
-  if (!btn || !ta || !box) return;
-  btn.textContent = beginner ? '切换专家模式' : '切换新手模式';
+function renderPromptAnchor(anchor) {
+  const ta = document.getElementById(anchor.ta);
+  if (!ta) return;
+  const kind = anchor.kind;
+  const mk = moduleKeyOf(kind);
+  const defs = MODULE_BOX_DEFS[mk];
+  const beginner = promptModeOf(kind) === 'beginner';
+  let bar = document.getElementById(anchor.ta + 'Bar');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = anchor.ta + 'Bar';
+    bar.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px;';
+    bar.innerHTML =
+      `<button type="button" class="btn btn-sm" id="${anchor.ta}ModeBtn" onclick="toggleModulePromptMode('${kind}')"></button>` +
+      `<input type="text" id="${anchor.ta}Plain" placeholder="大白话：一句话说想要什么" style="flex:1;min-width:150px;" />` +
+      `<select id="${anchor.ta}AiSel" class="ai-model-sel" data-kind="${kind}" style="max-width:210px;background:var(--surface);padding:5px 8px;font-size:12px;" onchange="onAiModelSelChange(this.value)" title="AI 写词要用的模型（设置→大模型 API 已保存）"></select>` +
+      `<button type="button" class="btn btn-sm btn-blue" onclick="aiWriteForModule('${anchor.ta}','${kind}',this)">AI 写词</button>`;
+    ta.parentNode.insertBefore(bar, ta);
+    const boxes = document.createElement('div');
+    boxes.id = anchor.ta + 'Boxes';
+    boxes.className = 'stack hidden';
+    boxes.style.gap = '7px';
+    ta.parentNode.insertBefore(boxes, ta.nextSibling);
+  }
+  document.getElementById(anchor.ta + 'ModeBtn').textContent = beginner ? '切换专家模式' : '切换新手模式';
   ta.classList.toggle('hidden', beginner);
-  box.classList.toggle('hidden', !beginner);
-  if (!box.children.length) {
-    box.innerHTML = PROMPT_BOX_DEFS.map(([key, label, hint]) =>
-      `<div><div class="lbl">${label}</div><textarea id="${kind}Box_${key}" rows="2" placeholder="${hint}" oninput="onPromptBoxInput('${kind}')"></textarea></div>`).join('');
+  const boxes = document.getElementById(anchor.ta + 'Boxes');
+  boxes.classList.toggle('hidden', !beginner);
+  if (beginner && boxes.dataset.module !== mk) {
+    boxes.dataset.module = mk;
+    boxes.innerHTML = defs.map(([key, label, hint]) =>
+      `<div><div class="lbl">${label}</div><textarea id="${anchor.ta}Box_${key}" rows="2" placeholder="${hint}" oninput="onModuleBoxInput('${anchor.ta}','${kind}')"></textarea></div>`).join('');
+    splitToBoxes(anchor.ta, defs, getModulePrompt(kind));
   }
 }
-function togglePromptMode(kind) {
-  const toBeginner = promptModeState[kind] !== 'beginner';
-  renderPromptMode(kind); // ensure boxes exist
-  if (toBeginner) {
-    splitPromptToBoxes(kind, kind === 'video' ? state.video.prompt : state.image.prompt);
-    promptModeState[kind] = 'beginner';
-  } else {
-    const text = composePromptBoxes(kind);
-    if (text) { if (kind === 'video') syncVidField('prompt', text); else syncImgField('prompt', text); }
-    promptModeState[kind] = 'expert';
+function renderAllPromptAnchors() { PROMPT_ANCHORS.forEach(renderPromptAnchor); }
+function toggleModulePromptMode(kind) {
+  const mk = moduleKeyOf(kind);
+  const toBeginner = promptModeOf(kind) !== 'beginner';
+  if (!toBeginner) {
+    // beginner -> expert: compose from any visible anchor of this kind
+    const anchor = PROMPT_ANCHORS.find(a => a.kind === kind && document.getElementById(a.ta + 'Boxes') && !document.getElementById(a.ta + 'Boxes').classList.contains('hidden'));
+    if (anchor) {
+      const text = composeBoxes(anchor.ta, MODULE_BOX_DEFS[mk]);
+      if (text) setModulePrompt(kind, text);
+    }
   }
-  localStorage.setItem('tela_prompt_mode_' + kind, promptModeState[kind]);
-  renderPromptMode(kind);
+  localStorage.setItem('tela_prompt_mode_' + mk, toBeginner ? 'beginner' : 'expert');
+  PROMPT_ANCHORS.filter(a => a.kind === kind).forEach(a => {
+    const boxes = document.getElementById(a.ta + 'Boxes');
+    if (boxes) boxes.dataset.module = '';
+    renderPromptAnchor(a);
+  });
 }
 function applyAiPromptResult(kind, text) {
-  if (promptModeState[kind] === 'beginner') {
-    renderPromptMode(kind);
-    splitPromptToBoxes(kind, text);
-    onPromptBoxInput(kind);
+  if (promptModeOf(kind) !== 'beginner') return;
+  const defs = MODULE_BOX_DEFS[moduleKeyOf(kind)];
+  for (const a of PROMPT_ANCHORS.filter(x => x.kind === kind)) {
+    const boxes = document.getElementById(a.ta + 'Boxes');
+    if (boxes) boxes.dataset.module = '';
+    renderPromptAnchor(a);
+    splitToBoxes(a.ta, defs, text);
   }
+  const first = PROMPT_ANCHORS.find(a => a.kind === kind);
+  if (first) onModuleBoxInput(first.ta, kind);
 }
 async function loadAiModelSelects() {
   try {
     const res = await apiJson('/api/llm/profiles');
-    const profiles = (res.profiles || []).filter(pr => {
-      const types = (pr.types && pr.types.length) ? pr.types : ['text', 'vision'];
-      return types.includes('text') || types.includes('vision');
-    });
+    const all = res.profiles || [];
     const saved = localStorage.getItem('tela_ai_write_profile') || res.active_id || '';
-    for (const id of ['vidAiModelSel', 'imgAiModelSel']) {
-      const sel = document.getElementById(id);
-      if (!sel) continue;
+    document.querySelectorAll('.ai-model-sel').forEach(sel => {
+      const mk = moduleKeyOf(sel.dataset.kind);
+      const wantVision = ['i2v', 'swap'].includes(mk);
+      let profiles = all.filter(pr => {
+        const types = (pr.types && pr.types.length) ? pr.types : ['text', 'vision'];
+        return wantVision ? types.includes('vision') : types.includes('text');
+      });
+      if (!profiles.length) profiles = all;
       sel.innerHTML = profiles.length
         ? profiles.map(pr => `<option value="${esc(pr.id)}">${esc(pr.name)} · ${esc(pr.llm_model)}</option>`).join('')
         : '<option value="">未保存模型（去设置→大模型 API 添加）</option>';
       if (profiles.some(pr => pr.id === saved)) sel.value = saved;
-    }
+    });
   } catch (e) { /* 未配置时保持空下拉 */ }
 }
 function onAiModelSelChange(id) {
   localStorage.setItem('tela_ai_write_profile', id);
-  for (const selId of ['vidAiModelSel', 'imgAiModelSel']) {
-    const sel = document.getElementById(selId);
-    if (sel && sel.value !== id) sel.value = id;
-  }
+  document.querySelectorAll('.ai-model-sel').forEach(sel => { if (sel.value !== id) sel.value = id; });
 }
 async function activateSelectedAiModel(kind) {
-  const sel = document.getElementById(kind === 'video' ? 'vidAiModelSel' : 'imgAiModelSel');
-  const id = sel && sel.value;
+  const sel = document.querySelector(`.ai-model-sel[data-kind="${kind}"]`);
+  const id = (sel && sel.value) || localStorage.getItem('tela_ai_write_profile') || '';
   if (!id) return;
   localStorage.setItem('tela_ai_write_profile', id);
   await apiJson(`/api/llm/profiles/${id}/activate`, { method: 'POST' });
 }
+async function aiWriteForModule(anchorTa, kind, btn) {
+  const plain = document.getElementById(anchorTa + 'Plain')?.value.trim();
+  if (plain) setModulePrompt(kind, plain);
+  if (kind === 'video') await aiVideoPrompt(btn);
+  else if (kind === 'image') await aiImagePrompt(btn);
+  else await aiPolishSwap(btn);
+}
 
+/* ---- ComfyUI 导入（模型管家） ---- */
 let comfyScanCache = null;
+const COMFY_STATUS_LABELS = { none: '未导入', registered: '已登记 · ComfyUI 引用', copied: '已复制' };
 async function scanComfyModels(btn) {
-  const dir = document.getElementById('cfgComfyDirInput').value.trim();
-  const box = document.getElementById('cfgComfyScanResult');
+  const dir = document.getElementById('mgrComfyDirInput').value.trim();
+  const box = document.getElementById('mgrComfyScanResult');
   if (!dir) { box.textContent = '先选择 ComfyUI 的 models 目录。'; return; }
   btn.disabled = true; box.textContent = '扫描中...';
   try {
@@ -9255,13 +9329,13 @@ async function scanComfyModels(btn) {
     const comps = res.companions || [];
     const missing = res.missing_companions || [];
     let html = mains.length
-      ? mains.map((m, i) => `<label style="display:flex;gap:6px;align-items:center;"><input type="checkbox" class="comfy-main-chk" value="${esc(m.rel)}" ${m.in_library ? '' : 'checked'} /><span style="flex:1;">${esc(m.rel)}（${m.size_gb} GB）${m.in_library ? ' · 模型库已有' : ''}</span></label>`).join('')
+      ? mains.map(m => `<label style="display:flex;gap:6px;align-items:center;"><input type="checkbox" class="comfy-main-chk" value="${esc(m.rel)}" ${m.status === 'copied' ? '' : 'checked'} /><span style="flex:1;">${esc(m.rel)}（${m.size_gb} GB）</span><span class="badge ${m.status === 'copied' ? 'b-green' : m.status === 'registered' ? 'b-blue' : ''}">${COMFY_STATUS_LABELS[m.status] || m.status}</span></label>`).join('')
       : '<div class="sub">该目录下没找到主模型（diffusion_models/unet/checkpoints）。</div>';
     html += comps.length
-      ? `<div class="sub" style="margin-top:4px;">配套文件（文本编码器/VAE，将一并拉取）：</div>` + comps.map(c => `<label style="display:flex;gap:6px;align-items:center;"><input type="checkbox" class="comfy-comp-chk" value="${esc(c.rel)}" checked /><span style="flex:1;">${esc(c.rel)}（${c.size_gb} GB）</span></label>`).join('')
+      ? `<div class="sub" style="margin-top:4px;">配套文件（文本编码器/VAE，将一并处理）：</div>` + comps.map(c => `<label style="display:flex;gap:6px;align-items:center;"><input type="checkbox" class="comfy-comp-chk" value="${esc(c.rel)}" checked /><span style="flex:1;">${esc(c.rel)}（${c.size_gb} GB）</span></label>`).join('')
       : '<div class="sub">源目录里没有配套文本编码器/VAE。</div>';
     if (missing.length) {
-      html += `<div style="margin-top:4px;color:var(--amber,#B45309);">缺失必需配套文件 ${missing.length} 项，可自动下载（魔搭→HF-Mirror→HuggingFace）或手动下载：</div>` +
+      html += `<div style="margin-top:4px;color:#B45309;">缺失必需配套文件 ${missing.length} 项，可自动下载（魔搭→HF-Mirror→HuggingFace）或手动下载：</div>` +
         missing.map(m => {
           const u = m.urls || {};
           const links = [
@@ -9274,15 +9348,19 @@ async function scanComfyModels(btn) {
         `<div style="display:flex;gap:6px;"><button type="button" class="btn btn-sm btn-blue" onclick="downloadMissingCompanions(this)">自动下载缺失配套（显示进度）</button></div>`;
     }
     html += `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
-      <button type="button" class="btn btn-sm btn-blue" onclick="importComfyModels('reference', this)">引用登记（不占双份硬盘）</button>
-      <button type="button" class="btn btn-sm" onclick="importComfyModels('copy', this)">复制到自己模型库</button>
-      <span class="sub" id="cfgComfyImportStatus"></span></div>`;
+      <button type="button" class="btn btn-sm btn-blue" onclick="importComfyModels('reference', this)">登记引用（只记路径，不占双份硬盘）</button>
+      <button type="button" class="btn btn-sm" onclick="importComfyModels('copy', this)">拉取复制（复制到 Tela 模型目录）</button>
+      ${res.registered ? '<button type="button" class="btn btn-sm" onclick="unregisterComfyDir(this)">移除登记</button>' : ''}
+      <span class="sub" id="mgrComfyImportStatus"></span></div>`;
     box.innerHTML = html;
-  } catch (err) { box.textContent = err.message; }
+  } catch (err) {
+    box.innerHTML = `<span style="color:#B45309;">扫描失败：${esc(err.message)}。若此前已登记引用此目录，源文件可能已失效，可改用拉取复制或移除登记。</span>
+      <div style="display:flex;gap:6px;margin-top:4px;"><button type="button" class="btn btn-sm" onclick="unregisterComfyDir(this)">移除登记</button></div>`;
+  }
   finally { btn.disabled = false; }
 }
 async function importComfyModels(mode, btn) {
-  const status = document.getElementById('cfgComfyImportStatus');
+  const status = document.getElementById('mgrComfyImportStatus');
   const files = [...document.querySelectorAll('.comfy-main-chk:checked')].map(x => x.value);
   const companions = [...document.querySelectorAll('.comfy-comp-chk:checked')].map(x => x.value);
   if (!files.length && mode === 'copy') { status.textContent = '先勾选要拉取的主模型。'; return; }
@@ -9293,9 +9371,22 @@ async function importComfyModels(mode, btn) {
       body: JSON.stringify({ dir: comfyScanCache.dir, files, companions, mode })
     });
     const skipped = (res.skipped || []).map(x => `${x.rel}（${x.reason}）`).join('；');
-    status.textContent = `完成：${mode === 'reference' ? '已引用登记 ' + res.registered_dir : '已复制 ' + (res.imported || []).length + ' 个文件'}${skipped ? '；跳过：' + skipped : ''}。模型下拉已刷新。`;
+    status.textContent = `完成：${mode === 'reference' ? '已登记引用 ' + res.registered_dir : '已复制 ' + (res.imported || []).length + ' 个文件'}${skipped ? '；跳过：' + skipped : ''}。模型下拉已刷新。`;
     await loadStatus();
+    scanComfyModels(document.getElementById('mgrComfyScanBtn'));
   } catch (err) { status.textContent = err.message; }
+  finally { btn.disabled = false; }
+}
+async function unregisterComfyDir(btn) {
+  const dir = document.getElementById('mgrComfyDirInput').value.trim();
+  if (!dir) return;
+  btn.disabled = true;
+  try {
+    await apiJson('/api/comfy/unregister', { method: 'POST', body: JSON.stringify({ dir }) });
+    toast('已移除登记引用：' + dir);
+    await loadStatus();
+    scanComfyModels(document.getElementById('mgrComfyScanBtn'));
+  } catch (err) { toast(err.message); }
   finally { btn.disabled = false; }
 }
 async function downloadMissingCompanions(btn) {
@@ -9308,6 +9399,113 @@ async function downloadMissingCompanions(btn) {
     await loadStatus();
   } catch (err) { toast(err.message); }
   finally { btn.disabled = false; }
+}
+
+/* ---- 生成按钮上方：分辨率/时长快捷排 ---- */
+const QUICK_VIDEO_RES = [
+  { label: '640×1120 竖屏流畅', aspect: '9:16', mp: '0.7' },
+  { label: '736×1312 竖屏高清（约720×1280）', aspect: '9:16', mp: '0.98' },
+  { label: '1120×640 横屏', aspect: '16:9', mp: '0.7' },
+  { label: '1312×736 横屏高清', aspect: '16:9', mp: '0.98' },
+  { label: '832×832 方形', aspect: '1:1', mp: '0.7' },
+  { label: '928×1632 竖屏超清', aspect: '9:16', mp: '1.5' },
+  { label: '1056×1888 竖屏最高', aspect: '9:16', mp: '2.0' },
+];
+const QUICK_IMAGE_RES = [
+  { label: '1536×2720 竖屏', aspect: '9:16', mp: '4mp' },
+  { label: '2560×1440 横屏', aspect: '16:9', mp: '4mp' },
+  { label: '2048×2048 方形', aspect: '1:1', mp: '4mp' },
+  { label: '2144×3808 竖屏超清', aspect: '9:16', mp: '8mp' },
+  { label: '3072×5440 竖屏最高', aspect: '9:16', mp: '16mp' },
+];
+function quickVramGb() { return appStatus?.env?.doctor?.vram_total_gb || 0; }
+function quickResHint(kind, preset) {
+  const vram = quickVramGb();
+  const mpNum = parseFloat(preset.mp);
+  if (kind === 'video') {
+    if (vram && vram <= 12 && mpNum > 0.98) return { text: '更高更慢，可能爆显存', warn: true };
+    if (vram && vram <= 12 && preset.mp === '0.98') return { text: `${vram}GB 显存推荐`, warn: false };
+    if (vram >= 20 && preset.mp === '1.5') return { text: `${vram}GB 显存推荐`, warn: false };
+  } else {
+    if (vram && vram <= 12 && mpNum > 4) return { text: '更高更慢，可能爆显存', warn: true };
+    if (vram && vram <= 12 && preset.mp === '4mp') return { text: `${vram}GB 显存推荐`, warn: false };
+  }
+  return { text: '', warn: false };
+}
+function renderQuickResRow() {
+  for (const ctaId of ['bCta', 'pCta']) {
+    const cta = document.getElementById(ctaId);
+    if (!cta) continue;
+    const rowId = ctaId + 'QuickRes';
+    let row = document.getElementById(rowId);
+    if (!row) {
+      row = document.createElement('div');
+      row.id = rowId;
+      row.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px;';
+      cta.parentNode.parentNode.insertBefore(row, cta.parentNode);
+    }
+    if (task === 'upscale') { row.classList.add('hidden'); continue; }
+    row.classList.remove('hidden');
+    const kind = task;
+    const presets = kind === 'video' ? QUICK_VIDEO_RES : kind === 'image' ? QUICK_IMAGE_RES : null;
+    const saved = localStorage.getItem('tela_quickres_' + kind) || '';
+    let html = '<span class="sub">分辨率</span>';
+    if (presets) {
+      const cur = kind === 'video' ? state.video : state.image;
+      let selIdx = presets.findIndex(p => `${p.aspect}|${p.mp}` === saved);
+      if (selIdx < 0) selIdx = presets.findIndex(p => p.aspect === cur.aspect && String(p.mp) === String(cur.mp));
+      if (selIdx < 0) selIdx = quickVramGb() >= 20 && kind === 'video' ? 5 : 1;
+      html += `<select id="${rowId}Sel" style="background:var(--surface);padding:5px 8px;font-size:12px;" onchange="onQuickResChange('${kind}', this.value)">` +
+        presets.map((p, i) => {
+          const h = quickResHint(kind, p);
+          return `<option value="${i}" ${i === selIdx ? 'selected' : ''}>${p.label}${h.text ? ' · ' + h.text : ''}</option>`;
+        }).join('') + '</select>';
+      const hint = quickResHint(kind, presets[selIdx]);
+      html += `<span id="${rowId}Hint" style="font-size:12px;${hint.warn ? 'color:#B45309;font-weight:600;' : 'color:var(--ink-2);'}">${hint.warn ? '⚠ ' + hint.text + '（不拦截，可继续生成）' : hint.text}</span>`;
+    } else {
+      html += `<select id="${rowId}Sel" style="background:var(--surface);padding:5px 8px;font-size:12px;" onchange="onQuickResChange('swap', this.value)">` +
+        ['auto', '9:16', '16:9', '1:1', '3:4', '4:3'].map(a =>
+          `<option value="${a}" ${state.swap.aspect === a ? 'selected' : ''}>${a === 'auto' ? '跟随原视频' : a}</option>`).join('') + '</select>';
+    }
+    if (kind === 'video') {
+      const savedSec = localStorage.getItem('tela_quicksec_video') || String(state.video.seconds || 5);
+      html += '<span class="sub">时长</span><select id="' + rowId + 'Sec" style="background:var(--surface);padding:5px 8px;font-size:12px;" onchange="onQuickSecChange(this.value)">' +
+        [3, 5, 10, 15].map(sec => `<option value="${sec}" ${String(sec) === savedSec ? 'selected' : ''}>${sec} 秒</option>`).join('') + '</select>';
+    }
+    row.innerHTML = html;
+  }
+}
+function onQuickResChange(kind, val) {
+  if (kind === 'swap') {
+    localStorage.setItem('tela_quickres_swap', val);
+    syncSwapField('aspect', val);
+    return;
+  }
+  const presets = kind === 'video' ? QUICK_VIDEO_RES : QUICK_IMAGE_RES;
+  const p = presets[Number(val)];
+  if (!p) return;
+  localStorage.setItem('tela_quickres_' + kind, `${p.aspect}|${p.mp}`);
+  if (kind === 'video') { syncVidField('aspect', p.aspect); syncVidField('mp', p.mp); }
+  else { syncImgField('aspect', p.aspect); syncImgField('mp', p.mp); }
+  renderQuickResRow();
+}
+function onQuickSecChange(val) {
+  localStorage.setItem('tela_quicksec_video', val);
+  state.video.durCustomMode = false;
+  syncVidField('seconds', parseFloat(val));
+  renderQuickResRow();
+}
+function applyQuickDefaults() {
+  const vram = quickVramGb();
+  if (!localStorage.getItem('tela_quickres_video')) {
+    const p = vram >= 20 ? QUICK_VIDEO_RES[5] : QUICK_VIDEO_RES[1];
+    syncVidField('aspect', p.aspect); syncVidField('mp', p.mp);
+  }
+  if (!localStorage.getItem('tela_quicksec_video')) {
+    state.video.durCustomMode = false;
+    syncVidField('seconds', 5);
+  }
+  renderQuickResRow();
 }
 
 async function aiVideoPrompt(btn, opts = {}) {
@@ -13807,7 +14005,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   bindDropZones();
   setShotsMode('frames', { silent: true });
   await Promise.all([loadStatus(), loadRecipes(), loadPromptBank(), loadGallery()]);
-  renderPromptMode('video'); renderPromptMode('image'); loadAiModelSelects();
+  renderAllPromptAnchors(); loadAiModelSelects(); applyQuickDefaults();
   syncLayoutStickyOffsets();
   startHwWatch();
   if (appStatus?.config?.auto_check_update !== false) {

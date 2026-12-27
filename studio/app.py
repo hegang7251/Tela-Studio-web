@@ -12178,8 +12178,10 @@ def api_comfy_scan(req: ComfyScanReq) -> dict[str, Any]:
             if fp.is_file():
                 library_names.add(fp.name.lower())
     main_models = _comfy_list_files(root, _COMFY_MAIN_DIRS)
+    registered = str(root) in (cfg.get("extra_models_dirs") or []) or str(root) == str(cfg.get("models_dir") or "")
     for m in main_models:
         m["in_library"] = m["name"].lower() in library_names
+        m["status"] = "copied" if m["in_library"] else ("registered" if registered else "none")
     companions = _comfy_list_files(root, _COMFY_COMPANION_DIRS)
     present_names = {c["name"].lower() for c in companions} | library_names
     # Required companion slots: alternatives within a slot satisfy it
@@ -12208,8 +12210,19 @@ def api_comfy_scan(req: ComfyScanReq) -> dict[str, Any]:
             "urls": _catalog_download_urls(item),
             "target_dir": str(library / item["category"]) if str(library) else item["category"],
         })
-    return {"ok": True, "dir": str(root), "main_models": main_models,
+    return {"ok": True, "dir": str(root), "registered": registered,
+            "main_models": main_models,
             "companions": companions, "missing_companions": missing}
+
+
+@app.post("/api/comfy/unregister")
+def api_comfy_unregister(req: ComfyScanReq) -> dict[str, Any]:
+    root = str(Path(req.dir.strip().strip('"')).expanduser())
+    cfg = load_config()
+    dirs = [d for d in (cfg.get("extra_models_dirs") or []) if d != root]
+    cfg["extra_models_dirs"] = dirs
+    save_config(cfg)
+    return {"ok": True, "removed": root, "extra_models_dirs": dirs}
 
 
 @app.post("/api/comfy/import")
