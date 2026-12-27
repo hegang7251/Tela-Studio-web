@@ -12120,6 +12120,137 @@ def api_download_bundle(req: DownloadBundleReq) -> dict[str, Any]:
 
 
 # ==============================================================================
+# ComfyUI model import (scan main models, pull with companions)
+# ==============================================================================
+class ComfyScanReq(BaseModel):
+    dir: str
+
+
+class ComfyImportReq(BaseModel):
+    dir: str
+    files: list[str] = []
+    companions: list[str] = []
+    mode: str = "reference"  # reference | copy
+
+
+_COMFY_MAIN_DIRS = {"diffusion_models": "diffusion_models", "unet": "diffusion_models", "checkpoints": "checkpoints"}
+_COMFY_COMPANION_DIRS = {"clip": "text_encoders", "text_encoders": "text_encoders", "vae": "vae", "vae_approx": "vae"}
+_COMFY_MODEL_EXTS = {".safetensors", ".gguf", ".ckpt"}
+
+
+def _comfy_list_files(root: Path, mapping: dict[str, str]) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    for sub, category in mapping.items():
+        base = root / sub
+        if not base.is_dir():
+            continue
+        for fp in sorted(base.rglob("*")):
+            if fp.is_file() and fp.suffix.lower() in _COMFY_MODEL_EXTS:
+                out.append({
+                    "rel": fp.relative_to(root).as_posix(),
+                    "name": fp.name,
+                    "category": category,
+                    "size_gb": round(fp.stat().st_size / 1e9, 2),
+                })
+    return out
+
+
+def _catalog_download_urls(item: dict[str, Any]) -> dict[str, str]:
+    urls: dict[str, str] = {}
+    if item.get("ms_repo") and item.get("ms_path"):
+        urls["modelscope"] = f"https://modelscope.cn/models/{item['ms_repo']}/resolve/master/{item['ms_path']}"
+    if item.get("hf_repo") and item.get("hf_path"):
+        urls["huggingface"] = f"https://huggingface.co/{item['hf_repo']}/resolve/main/{item['hf_path']}"
+        urls["hf_mirror"] = f"https://hf-mirror.com/{item['hf_repo']}/resolve/main/{item['hf_path']}"
+    return urls
+
+
+@app.post("/api/comfy/scan")
+def api_comfy_scan(req: ComfyScanReq) -> dict[str, Any]:
+    root = Path(req.dir.strip().strip('"')).expanduser()
+    if not root.is_dir():
+        raise HTTPException(status_code=400, detail=f"目录不存在：{root}")
+    cfg = load_config()
+    library = Path(cfg.get("models_dir") or "")
+    library_names = set()
+    if library.is_dir():
+        for fp in library.rglob("*"):
+            if fp.is_file():
+                library_names.add(fp.name.lower())
+    main_models = _comfy_list_files(root, _COMFY_MAIN_DIRS)
+    for m in main_models:
+        m["in_library"] = m["name"].lower() in library_names
+    companions = _comfy_list_files(root, _COMFY_COMPANION_DIRS)
+    present_names = {c["name"].lower() for c in companions} | library_names
+    # Required companion slots: alternatives within a slot satisfy it
+    # (e.g. INT4/NVFP4/INT8 text encoders are alternatives, not all required).
+    slots = [
+        ("text_encoder", lambda i: i.get("category") == "text_encoders"),
+        ("video_vae", lambda i: i["id"].startswith("video_vae")),
+        ("audio_vae", lambda i: i["id"].startswith("audio_vae")),
+        ("image_vae", lambda i: i["id"].startswith("image_vae")),
+    ]
+    missing = []
+    for _slot, match in slots:
+        candidates = [i for i in MODEL_CATALOG
+                      if i.get("group") == "core" and match(i)]
+        satisfied = any(
+            n.lower() in present_names
+            for i in candidates
+            for n in [i["filename"], *(i.get("alt_filenames") or [])]
+        )
+        if satisfied or not candidates:
+            continue
+        item = candidates[0]  # catalog order = recommended first
+        missing.append({
+            "id": item["id"], "name": item["name"], "filename": item["filename"],
+            "category": item["category"], "size_gb": item.get("size_gb"),
+            "urls": _catalog_download_urls(item),
+            "target_dir": str(library / item["category"]) if str(library) else item["category"],
+        })
+    return {"ok": True, "dir": str(root), "main_models": main_models,
+            "companions": companions, "missing_companions": missing}
+
+
+@app.post("/api/comfy/import")
+def api_comfy_import(req: ComfyImportReq) -> dict[str, Any]:
+    root = Path(req.dir.strip().strip('"')).expanduser().resolve()
+    if not root.is_dir():
+        raise HTTPException(status_code=400, detail=f"目录不存在：{root}")
+    cfg = load_config()
+    selected = [*(req.files or []), *(req.companions or [])]
+    if req.mode == "reference":
+        dirs = list(cfg.get("extra_models_dirs") or [])
+        if str(root) not in dirs and str(root) != str(cfg.get("models_dir") or ""):
+            dirs.append(str(root))
+            cfg["extra_models_dirs"] = _normalize_extra_models_dirs(dirs, str(cfg.get("models_dir") or ""))
+            save_config(cfg)
+        return {"ok": True, "mode": "reference", "registered_dir": str(root),
+                "imported": selected, "skipped": []}
+    if req.mode != "copy":
+        raise HTTPException(status_code=400, detail="mode 只能是 reference 或 copy")
+    library = Path(cfg.get("models_dir") or "")
+    if not str(library):
+        raise HTTPException(status_code=400, detail="请先设置模型存放目录 (TELA_MODELS)")
+    mapping = {**_COMFY_MAIN_DIRS, **_COMFY_COMPANION_DIRS}
+    imported, skipped = [], []
+    for rel in selected:
+        src = (root / rel).resolve()
+        if root not in src.parents or not src.is_file():
+            skipped.append({"rel": rel, "reason": "文件不存在或路径不合法"})
+            continue
+        category = mapping.get(Path(rel).parts[0], "diffusion_models")
+        dst = library / category / src.name
+        if dst.exists():
+            skipped.append({"rel": rel, "reason": "模型库已存在，跳过"})
+            continue
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, dst)
+        imported.append(rel)
+    return {"ok": True, "mode": "copy", "imported": imported, "skipped": skipped}
+
+
+# ==============================================================================
 # Local INT4 / NVFP4 Quantizer
 # ==============================================================================
 def _auto_quant_dst_name(src_ckpt: str, fmt: str) -> str:

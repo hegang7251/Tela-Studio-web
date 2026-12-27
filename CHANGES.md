@@ -1,5 +1,8 @@
 # Changes / 改动记录
 
+- 2026-12-27 三项 UI 功能：① 提示词新手/专家模式切换（视频/图片专业页，默认专家，按钮文案互显；新手六框：画面/镜头/动作表情/对白/声音/字幕与时长，自动拼【画面】…模板，专家↔新手互转不丢内容，模式记本地）；② 设置→模型与显存新增「从 ComfyUI 拉取模型」（选 models 目录扫描只列主模型 diffusion_models/unet/checkpoints，勾选拉取，配套 clip/VAE 一并处理，缺失必需配套按槽位判定并给自动下载（魔搭→HF-Mirror→HuggingFace，复用模型管家下载进度）/手动下载清单（官方+镜像地址、目标目录、文件名不可改）两条路，引用登记或复制到模型库可选，已存在跳过）；③ 提示词区「AI 写词」专门按钮+模型下拉（来源设置→大模型 API 已保存模型，按文本/视觉过滤，记住上次选择，生成结果按当前模式填单框或拆六框）。
+
+
 - Based on panxxpan/Tela-H3-Studio **v0.4.14** (custom build originally forked at v0.4.12, upstream v0.4.13+v0.4.14 merged 2026-12-15) (interface layer only).
 - Added `Install-And-Start.ps1`, `一键安装并启动.bat`, `一键启动Tela.bat`,
   `重置模型路径.bat`, and `README-一键安装.md`: first run downloads the
