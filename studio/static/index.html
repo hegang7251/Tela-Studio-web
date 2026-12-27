@@ -1273,6 +1273,11 @@
   textarea { border-radius: 18px; }
   .task-tab { padding: 7px 16px; }
   h1, h2, h3 { letter-spacing: -.02em; font-weight: 700; }
+
+  /* 参考库/定妆照全宽：隐藏右侧舞台空白，面板占满 */
+  body.ref-wide #beginnerView { grid-template-columns: minmax(0, 1fr) !important; }
+  body.ref-wide #begStageHost { display: none !important; }
+  #b-reference, #b-character { width: 100%; }
 </style>
 <link rel="stylesheet" href="/static/i18n.css?v=20261215c" />
 <script src="/static/i18n.js?v=20261215c"></script>
@@ -6330,6 +6335,7 @@ function getSwapCtaLabel() {
 }
 
 function setTask(t) {
+  document.body.classList.toggle('ref-wide', t === 'reference' || t === 'character');
   pauseAllStageVideos();
   task = t;
   ['swap', 'video', 'image', 'upscale', 'character', 'reference'].forEach(k => {
@@ -9883,7 +9889,7 @@ function applyQuickDefaults() {
   renderQuickResRow();
 }
 
-const UI_VERSION = 'UI 2026-12-27.23';
+const UI_VERSION = 'UI 2026-12-27.24';
 const MODULE_NAMES = { swap: '视频换人', video: '视频生成', image: '超清生图', upscale: '高清超分', character: '定妆照', reference: '参考库' };
 function currentKind() { return task === 'upscale' ? 'image' : task; }
 function renderCanvasToolbar() {
