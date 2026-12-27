@@ -9782,8 +9782,8 @@ function showDeleteChoice(done) {
   let m = document.getElementById('deleteChoiceModal');
   if (!m) {
     m = document.createElement('div');
-    m.id = 'deleteChoiceModal'; m.className = 'modal hidden';
-    m.innerHTML = `<div class="modal-card" style="max-width:460px;"><div class="modal-h"><h3>删除这张图片</h3></div>
+    m.id = 'deleteChoiceModal'; m.className = 'mask hidden'; m.style.zIndex = '9999';
+    m.innerHTML = `<div class="modal" style="max-width:460px;"><div class="modal-h"><h3>删除这张图片</h3></div>
       <div style="padding:16px 20px;">
         <div class="sub" style="margin-bottom:14px;">生成的图片已自动保存在输出目录。请选择删除方式，两种都会从界面移除。</div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;">
@@ -9915,7 +9915,7 @@ function applyQuickDefaults() {
   renderQuickResRow();
 }
 
-const UI_VERSION = 'UI 2026-12-27.26';
+const UI_VERSION = 'UI 2026-12-27.27';
 const MODULE_NAMES = { swap: '视频换人', video: '视频生成', image: '超清生图', upscale: '高清超分', character: '定妆照', reference: '参考库' };
 function currentKind() { return task === 'upscale' ? 'image' : task; }
 function renderCanvasToolbar() {
