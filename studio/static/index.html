@@ -1218,6 +1218,79 @@
 </head>
 <body>
 
+<!-- ===== HELP CENTER ===== -->
+<div class="mask" id="helpModal" onclick="if(event.target===this)closeModal('helpModal')">
+  <div class="modal" style="max-width:860px;max-height:92vh;overflow:auto;">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+      <strong style="font-size:16px;">帮助中心 · 参考手册</strong>
+      <span style="display:flex;gap:7px;">
+        <button type="button" class="btn btn-sm btn-blue" onclick="closeModal('helpModal');openModal('updateModal')">检查更新</button>
+        <button type="button" class="btn btn-sm" onclick="closeModal('helpModal')">关闭</button>
+      </span>
+    </div>
+    <div class="sub" style="margin:6px 0 10px;">作者：假正经 × 假小二。表头显示 UI 版本与引擎本地实际版本，点 Gitee 项目可直达仓库。更新前自动备份配置，不怕配置丢失。</div>
+
+    <h3>一、新手模板对照（一键填入照着改）</h3>
+    <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:8px;">
+      <button type="button" class="btn btn-sm" onclick="fillBeginnerTemplate('t2v')">文生视频示例</button>
+      <button type="button" class="btn btn-sm" onclick="fillBeginnerTemplate('i2v')">图生视频示例</button>
+      <button type="button" class="btn btn-sm" onclick="fillBeginnerTemplate('swap')">换人示例</button>
+      <button type="button" class="btn btn-sm" onclick="fillBeginnerTemplate('image')">生图示例</button>
+    </div>
+    <div class="sub">填入会切到该模块新手模式并填好各框；框里已有内容时会先问你是否覆盖。</div>
+
+    <h3>二、画布上方工具条</h3>
+    <img src="https://gitee.com/mstzle/Tela-Studio-web/raw/master/studio/static/help/toolbar.png" style="max-width:100%;border-radius:10px;border:1px solid var(--line);" alt="画布工具条" />
+    <ul>
+      <li>左侧显示当前模块（文生/图生/换人/编辑/生图），随任务自动变。</li>
+      <li>「选角色」下拉：选已保存角色，自动带入定妆图作参考并锁定种子；提示词只写动作场景，不要重描长相。</li>
+      <li>「新手/专家」下拉：每个模块独立记忆。专家是一个大框自由写；新手拆成小框，框随任务变——文生六框（画面/镜头/动作表情/对白/声音/字幕与时长）、图生以动作镜头声音优先、换人（人物描述/保留什么/改什么）、编辑（改什么/保留什么）、生图（画面/风格/光线/构图）。两种模式互转不丢内容。</li>
+      <li>大白话输入框 + 模型下拉 +「AI 写词」：用一句话说想拍什么，AI 帮你写成规范提示词；专家填单框，新手自动拆进各小框。看图类任务（图生/换人）下拉只列视觉模型，纯文本任务只列文本模型；模型在设置→大模型 API 里添加保存。</li>
+    </ul>
+
+    <h3>三、定妆照（不用写提示词）</h3>
+    <img src="https://gitee.com/mstzle/Tela-Studio-web/raw/master/studio/static/help/character.png" style="max-width:100%;border-radius:10px;border:1px solid var(--line);" alt="定妆照模块" />
+    <ol>
+      <li>上传人物照片（只用本人/已授权照片或原创虚拟人物，正面清晰效果最好）。</li>
+      <li>点「生成定妆照」，出八角度白底定妆表（锁脸、不美颜不年轻化不换脸）。</li>
+      <li>看八格是不是同一个人，不像就重新生成。</li>
+      <li>起名保存为角色。之后在各模块工具条「选角色」即可带入。角色库可重命名/删除。</li>
+    </ol>
+    <div class="sub">进阶：展开「高级」可看/改内置模板，默认不用管。模型没齐时会引导你去模型管家下载。</div>
+
+    <h3>四、模型管家与下载</h3>
+    <img src="https://gitee.com/mstzle/Tela-Studio-web/raw/master/studio/static/help/models.png" style="max-width:100%;border-radius:10px;border:1px solid var(--line);" alt="模型管家" />
+    <ul>
+      <li>顶部「模型存放目录」是下载默认落点，按类别进 diffusion_models/text_encoders/vae 等子目录。</li>
+      <li>「从 ComfyUI 导入」：选 ComfyUI 的 models 目录扫描，只列主模型，配套 clip/VAE 自动一并勾选。两种方式分清：「登记引用」只记路径不占双份硬盘；「拉取复制」复制到 Tela 模型目录。每个模型有状态徽标（未导入/已登记/已复制），已登记可移除登记。</li>
+      <li>缺配套时点「补齐配套」，弹窗选手动或自动：自动按魔搭→HF-Mirror→HuggingFace 下载并显示进度；手动逐文件给官方与国内镜像地址、完整存放目录（文件名不能改），可一键复制全部清单发给能翻墙的机器代下。手动自动不要同时下同一文件。</li>
+      <li>所有下载入口（一键组合、单独下载、补齐配套、继续未完成）都会先弹窗让你选手动/自动，并记住上次选择。</li>
+      <li>有模型没下载完时，模型管家顶部出现黄色横幅：点「继续下载」断点续传（换源的部分需重下），或「忽略」本次不再提醒。不会自动偷偷下载。</li>
+    </ul>
+
+    <h3>五、分辨率与时长快捷排</h3>
+    <ul>
+      <li>生成按钮上方有分辨率预设与时长（3/5/10/15 秒），按你的显存给推荐档并标注；12GB 显存默认约 720×1280、5 秒。</li>
+      <li>选超过推荐档会黄色提醒（可能爆显存/很慢），但不拦截，你确认能跑可以继续。</li>
+      <li>快捷排与下方参数区联动，改哪边都同步，并记住每个模块上次选择。</li>
+    </ul>
+
+    <h3>六、一键启动与 ComfyUI 目录判断</h3>
+    <ul>
+      <li>双击「一键安装并启动.bat」：未配置模型目录或拷贝目录后旧路径失效时，先自动探测常见 ComfyUI 位置；探测到问你 Y 使用/N 组建自己的 models/粘贴其他路径；没探测到提示粘贴 ComfyUI models 路径，或选否。</li>
+      <li>选否/不输入/超时： 在 Tela 程序目录下组建自己的 models 全套子目录，不依赖 ComfyUI 也能用。</li>
+      <li>配置好后之后启动不再问，模型管家顶部随时可改。</li>
+    </ul>
+
+    <h3>七、更新四选一与配置备份</h3>
+    <ul>
+      <li>启动时询问：1 全部更新（UI+引擎）2 只更新 UI（默认推荐）3 只更新引擎（标注已实测版，高于此未经实测）4 都不更新直接启动。30 秒不选默认只更新 UI；新安装没引擎自动下最新。</li>
+      <li>表头「检查更新」或本页按钮可打开更新弹窗，选好下次启动的更新方式。</li>
+      <li>更新前自动备份配置到 backup/日期/（含大模型 API 配置、角色库索引、模型目录设置），更新后自检，丢失/损坏自动恢复并提示。UI 更新不碰 bin/配置/输出/角色库/模型目录；引擎更新失败自动恢复旧引擎。</li>
+    </ul>
+  </div>
+</div>
+
 <!-- ================= TOPBAR ================= -->
 <header class="topbar">
   <div class="top-l">
@@ -1233,6 +1306,7 @@
       <span aria-hidden="true">|</span>
       <button type="button" data-language="en" lang="en" title="English" aria-pressed="false" onclick="I18n.setLanguage('en')">EN</button>
     </div>
+    <button type="button" class="btn btn-sm" onclick="openHelp()" title="帮助中心：参考手册与新手模板">帮助</button>
     <button type="button" class="btn btn-sm" onclick="openModal('updateModal')" title="检查更新（四选一）">检查更新</button>
     <button class="gpu-chip" onclick="openModal('modelsModal')">
       <span class="dot" id="topDot"></span>
@@ -9588,7 +9662,7 @@ function applyQuickDefaults() {
   renderQuickResRow();
 }
 
-const UI_VERSION = 'UI 2026-12-27.8';
+const UI_VERSION = 'UI 2026-12-27.9';
 const MODULE_NAMES = { swap: '视频换人', video: '视频生成', image: '超清生图', upscale: '高清超分', character: '定妆照' };
 function currentKind() { return task === 'upscale' ? 'image' : task; }
 function renderCanvasToolbar() {
@@ -9906,6 +9980,53 @@ async function saveUpdateChoice(n) {
     toast('已保存：下次启动更新方式 ' + n + '。双击一键脚本时也会出现四选一询问。');
   } catch (e) { toast('保存失败：' + e.message); }
 }
+/* ===== 帮助中心：参考手册 + 新手模板 ===== */
+const BEGINNER_TEMPLATES = {
+  t2v: { name: '文生视频示例（篝火夜话）', boxes: {
+    '画面': '夜晚山间营地，一堆篝火在画面中央燃烧，火星缓缓上升，远处是深蓝色山影和星空',
+    '镜头': '固定机位中景，轻微缓慢推近',
+    '动作表情': '一位中年男人坐在篝火旁，搓着手取暖，抬头看星星，神情放松',
+    '对白': '男人说：今晚的星星真亮。',
+    '声音': '篝火噼啪声、夜虫鸣叫、远处风声，无背景音乐',
+    '字幕与时长': '无字幕，5秒' } },
+  i2v: { name: '图生视频示例（让照片动起来）', boxes: {
+    '动作表情': '人物微微转头看向镜头，轻轻点头微笑，头发被微风吹动',
+    '镜头': '固定机位，轻微推近',
+    '声音': '环境自然声，无对白无音乐',
+    '画面补充': '保持原图人物长相、服装和背景不变',
+    '字幕与时长': '无字幕，5秒' } },
+  swap: { name: '换人示例', boxes: {
+    '人物描述': '参考图中的人物，保持脸型五官发型体型不变',
+    '保留什么': '原视频的动作、镜头、背景、光线全部保留',
+    '改什么': '只把原视频里的人换成参考图人物，衣服随场景自然贴合' } },
+  image: { name: '生图示例（办公室日常）', boxes: {
+    '画面': '明亮的现代办公室，一位职场女性坐在办公桌前对着镜头微笑，桌上有笔记本电脑和咖啡杯',
+    '风格': '真实手机照片感，自然不做作',
+    '光线': '窗边自然光，柔和均匀',
+    '构图': '竖屏半身构图，人物居中，背景轻微虚化' } }
+};
+function fillBeginnerTemplate(key) {
+  const tpl = BEGINNER_TEMPLATES[key];
+  if (!tpl) return;
+  const kind = key === 'image' ? 'image' : key === 'swap' ? 'swap' : 'video';
+  if (kind === 'video') state.video.submode = key === 'i2v' ? 'multiref' : 'standard';
+  const existing = (getModulePrompt(kind) || '').trim();
+  if (existing && !confirm('提示词框里已有内容，填入示例模板会覆盖。确定覆盖吗？')) return;
+  setTask(kind);
+  localStorage.setItem('tela_prompt_mode_' + key, 'beginner');
+  const text = Object.entries(tpl.boxes).map(([k, v]) => `【${k}】${v}`).join('\n');
+  setModulePrompt(kind, text);
+  renderAllPromptAnchors();
+  PROMPT_ANCHORS.filter(a => a.kind === kind).forEach(a => {
+    const boxes = document.getElementById(a.ta + 'Boxes');
+    if (boxes) { boxes.dataset.module = ''; }
+  });
+  renderAllPromptAnchors();
+  closeModal('helpModal');
+  toast('已填入' + tpl.name + '，照着改成你自己的内容即可。');
+}
+function openHelp() { openModal('helpModal'); }
+
 async function aiVideoPrompt(btn, opts = {}) {
   const btnEl = btn || [...document.querySelectorAll('button[onclick*="aiVideoPrompt"]')].find(b => b.offsetParent !== null) || null;
   const orig = btnEl ? I18n.sourceText(btnEl) : '';
