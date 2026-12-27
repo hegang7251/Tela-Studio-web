@@ -1222,7 +1222,9 @@
 <header class="topbar">
   <div class="top-l">
     <div class="logo">T</div>
-    <span class="brand">Tela Studio <button type="button" class="ver-tag mono" id="verTag" title="检查版本更新与最佳兼容 Tela 引擎" onclick="openModal('updateModal')">v0.4.14</button></span>
+    <span class="brand">Tela Studio <button type="button" class="ver-tag mono" id="verTag" title="检查版本更新与最佳兼容 Tela 引擎" onclick="openModal('updateModal')">v0.4.14</button>
+      <span class="sub" id="creditLine" style="display:block;font-size:11px;font-weight:400;">作者：假正经 × 假小二 · <span id="creditUiVer">UI</span> · 引擎 <span id="creditEngineVer">检测中</span> · <a href="https://gitee.com/mstzle/Tela-Studio-web" target="_blank" rel="noopener">Gitee 项目 ↗</a><br/>基于 <a href="https://github.com/panxxpan/Tela-H3-Studio" target="_blank" rel="noopener">panxxpan/Tela-H3-Studio</a> 定制</span>
+    </span>
     <button type="button" class="upd-pill hidden" id="topUpdPill" title="查看新版本更新详情" onclick="openModal('updateModal')"></button>
     <div class="language-switch" role="group" aria-label="Language / 语言" data-i18n-skip>
       <button type="button" data-language="zh-CN" lang="zh-CN" title="简体中文" aria-pressed="true" onclick="I18n.setLanguage('zh-CN')">简体</button>
@@ -5118,6 +5120,7 @@ async function loadStatus() {
   try {
     appStatus = await apiJson('/api/status');
     document.getElementById('verTag').textContent = 'v' + (appStatus.version || '0.4.14');
+    if (typeof renderCanvasToolbar === 'function') renderCanvasToolbar();
     const wasBooted = !!window._booted;
     const savedUiMode = appStatus.config?.user_ui_mode;
     if (savedUiMode && !wasBooted) mode = savedUiMode === 'pro' ? 'pro' : 'beginner';
@@ -9574,12 +9577,16 @@ function applyQuickDefaults() {
   renderQuickResRow();
 }
 
-const UI_VERSION = 'UI 2026-12-27.6';
+const UI_VERSION = 'UI 2026-12-27.7';
 const MODULE_NAMES = { swap: '视频换人', video: '视频生成', image: '超清生图', upscale: '高清超分', character: '定妆照' };
 function currentKind() { return task === 'upscale' ? 'image' : task; }
 function renderCanvasToolbar() {
   const badge = document.getElementById('uiVersionBadge');
   if (badge) badge.textContent = UI_VERSION;
+  const cui = document.getElementById('creditUiVer');
+  if (cui) cui.textContent = UI_VERSION;
+  const ceng = document.getElementById('creditEngineVer');
+  if (ceng) ceng.textContent = appStatus?.env?.doctor?.tela_version || '未安装';
   const nameEl = document.getElementById('canvasModuleName');
   if (!nameEl) return;
   const kind = currentKind();
