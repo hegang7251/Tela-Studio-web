@@ -283,6 +283,91 @@ function Find-ComfyModels {
     return $best
 }
 
+
+function Read-LineWithTimeout([string]$Prompt, [int]$TimeoutSec = 30) {
+    # Returns $null on timeout / non-interactive console.
+    try {
+        if ([Console]::IsInputRedirected) { return $null }
+    } catch { return $null }
+    Write-Host $Prompt -NoNewline
+    $buf = ""
+    $deadline = (Get-Date).AddSeconds($TimeoutSec)
+    while ((Get-Date) -lt $deadline) {
+        if ([Console]::KeyAvailable) {
+            $key = [Console]::ReadKey($true)
+            if ($key.Key -eq "Enter") { Write-Host ""; return $buf }
+            if ($key.Key -eq "Backspace") {
+                if ($buf.Length -gt 0) { $buf = $buf.Substring(0, $buf.Length - 1); Write-Host "`b `b" -NoNewline }
+                continue
+            }
+            if ($key.KeyChar -and -not [char]::IsControl($key.KeyChar)) {
+                $buf += $key.KeyChar
+                Write-Host $key.KeyChar -NoNewline
+            }
+        } else {
+            Start-Sleep -Milliseconds 100
+        }
+    }
+    Write-Host ""
+    Write-Host "（$TimeoutSec 秒未输入，按默认处理）" -ForegroundColor Yellow
+    return $null
+}
+
+function New-OwnModelsDir {
+    $dir = Join-Path $RootDir "models"
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    foreach ($sub in @("diffusion_models","text_encoders","vae","loras","upscale_models","refmods")) {
+        New-Item -ItemType Directory -Force -Path (Join-Path $dir $sub) | Out-Null
+    }
+    Write-Host "使用 Tela 自己的模型目录：$dir（之后可在模型管家顶部改）" -ForegroundColor Yellow
+    return $dir
+}
+
+function Test-ModelsDirInput([string]$Path) {
+    # Validate user-entered ComfyUI models path; create subdirs when empty/new.
+    if ([string]::IsNullOrWhiteSpace($Path)) { return "" }
+    $resolved = Resolve-ModelsDir $Path
+    if (-not (Test-Path -LiteralPath $resolved -PathType Container)) {
+        try { New-Item -ItemType Directory -Force -Path $resolved | Out-Null } catch { return "" }
+    }
+    foreach ($sub in @("diffusion_models","text_encoders","vae","loras")) {
+        $subDir = Join-Path $resolved $sub
+        if (-not (Test-Path -LiteralPath $subDir -PathType Container)) {
+            try { New-Item -ItemType Directory -Force -Path $subDir | Out-Null } catch {}
+        }
+    }
+    return $resolved
+}
+
+function Resolve-ModelsDirInteractive {
+    # First run / copied folder with stale path: detect ComfyUI, ask user.
+    $detected = Find-ComfyModels
+    if ($detected) {
+        Write-Host "检测到 ComfyUI 模型目录：$detected" -ForegroundColor Cyan
+        $answer = Read-LineWithTimeout "使用这个 ComfyUI models 路径吗？输入 Y 使用，N 组建 Tela 自己的 models，或直接粘贴其他路径后回车 [Y/N/路径]：" 30
+        if ($null -eq $answer) { return (New-OwnModelsDir) }
+        $a = $answer.Trim()
+        if ($a -match "^(?i)y|yes$") { return $detected }
+        if ($a -match "^(?i)n|no$") { return (New-OwnModelsDir) }
+        if ($a) {
+            $valid = Test-ModelsDirInput $a
+            if ($valid) { return $valid }
+            Write-Host "输入的路径不可用：$a，改用 Tela 自己的 models。" -ForegroundColor Yellow
+            return (New-OwnModelsDir)
+        }
+        return (New-OwnModelsDir)
+    }
+    Write-Host "未检测到 ComfyUI。" -ForegroundColor Cyan
+    $answer = Read-LineWithTimeout "如有 ComfyUI，请粘贴它的 models 路径后回车；没有就输入 N 或直接回车，组建 Tela 自己的 models [路径/N]：" 30
+    if ($null -eq $answer) { return (New-OwnModelsDir) }
+    $a = $answer.Trim()
+    if (-not $a -or $a -match "^(?i)n|no$") { return (New-OwnModelsDir) }
+    $valid = Test-ModelsDirInput $a
+    if ($valid) { return $valid }
+    Write-Host "输入的路径不可用：$a，改用 Tela 自己的 models。" -ForegroundColor Yellow
+    return (New-OwnModelsDir)
+}
+
 function Get-CudaBuild {
     # cu134 needs driver CUDA 13.0+ (R580+); cu128 needs CUDA 12.8+ (R570+).
     try {
@@ -783,25 +868,21 @@ if (-not $ResetPaths -and (Test-Path -LiteralPath $LauncherConfigFile -PathType 
         $ModelsDir = Resolve-ModelsDir ([string]$saved.comfyui_models)
     } catch {}
 }
-if ((Get-H3ModelScore $ModelsDir) -lt 0) { $ModelsDir = Find-ComfyModels }
 if ((Get-H3ModelScore $ModelsDir) -lt 0) {
+    if ($ModelsDir) {
+        Write-Host "配置里的旧模型路径已失效（拷贝目录/换盘）：$ModelsDir，重新判断。" -ForegroundColor Yellow
+    }
     if ($ResetPaths) {
-        Write-Step "请选择 ComfyUI 文件夹（或直接选 ComfyUI\models 文件夹）"
+        Write-Step "请选择 ComfyUI 文件夹（或直接选 ComfyUI\models 文件夹），取消则组建 Tela 自己的 models"
         $picked = Pick-Folder "选择 ComfyUI 文件夹或 ComfyUI\models 文件夹" (Split-Path -Parent $RootDir)
-        if (-not $picked) {
-            Write-Host "已取消。" -ForegroundColor Yellow
-            Pause-Exit 1
+        if ($picked) {
+            $ModelsDir = Test-ModelsDirInput $picked
         }
-        $ModelsDir = Resolve-ModelsDir $picked
+        if (-not $ModelsDir -or (Get-H3ModelScore $ModelsDir) -lt 0) {
+            $ModelsDir = Resolve-ModelsDirInteractive
+        }
     } else {
-        # Default: models live inside the downloaded package folder.
-        $ModelsDir = Join-Path $RootDir "models"
-        New-Item -ItemType Directory -Force -Path $ModelsDir | Out-Null
-        foreach ($sub in @("diffusion_models","text_encoders","vae","loras","upscale_models","refmods")) {
-            New-Item -ItemType Directory -Force -Path (Join-Path $ModelsDir $sub) | Out-Null
-        }
-        Write-Host "未找到 ComfyUI 模型目录，使用安装包默认模型目录：$ModelsDir" -ForegroundColor Yellow
-        Write-Host "可在界面「模型管家」下载模型，或用「重置模型路径.bat」改指 ComfyUI 的 models。" -ForegroundColor Yellow
+        $ModelsDir = Resolve-ModelsDirInteractive
     }
 }
 if (-not (Test-Path -LiteralPath $ModelsDir -PathType Container)) {
