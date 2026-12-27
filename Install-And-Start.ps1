@@ -536,12 +536,12 @@ function Restore-ConfigIfLost {
 }
 
 function Ask-UpdateChoice {
-    # Four-way choice; 30s timeout / non-interactive = 2 (UI only, recommended).
+    # Four-way choice; 1 = UI only (default, Enter / 30s timeout / non-interactive).
     Write-Host ""
     Write-Host "==================================================" -ForegroundColor Cyan
-    Write-Host "  更新方式（30 秒不选默认 2 只更新 UI）：" -ForegroundColor Cyan
-    Write-Host "  1 全部更新（UI + 引擎）" -ForegroundColor Cyan
-    Write-Host "  2 只更新 UI（默认推荐，引擎保持现有）" -ForegroundColor Cyan
+    Write-Host "  更新方式（直接回车或 30 秒不选 = 1 只更新 UI）：" -ForegroundColor Cyan
+    Write-Host "  1 只更新 UI（默认推荐，引擎保持现有）" -ForegroundColor Cyan
+    Write-Host "  2 全部更新（UI + 引擎）" -ForegroundColor Cyan
     $tested = $TestedEngineVersion
     Write-Host "  3 只更新引擎（UI 不动；已实测版 $tested，高于此为未经实测）" -ForegroundColor Cyan
     Write-Host "  4 都不更新，直接启动" -ForegroundColor Cyan
@@ -554,6 +554,10 @@ function Ask-UpdateChoice {
         while ((Get-Date) -lt $deadline) {
             if ([Console]::KeyAvailable) {
                 $key = [Console]::ReadKey($true).KeyChar
+                if ($key -eq "`r" -or $key -eq "`n") {
+                    Write-Host "已选择：1（只更新 UI）"
+                    return 1
+                }
                 if ($key -match "^[1-4]$") {
                     Write-Host "已选择：$key"
                     return [int][string]$key
@@ -565,17 +569,17 @@ function Ask-UpdateChoice {
     } catch {
         Write-Host "非交互环境，默认只更新 UI。"
     }
-    return 2
+    return 1
 }
 
 function Confirm-EngineUpdate([string]$Current, [string]$Latest) {
-    if ($script:UpdateChoice -in @(1, 3)) {
+    if ($script:UpdateChoice -in @(2, 3)) {
         if ([version]($Latest.TrimStart("v")) -gt [version]($TestedEngineVersion.TrimStart("v"))) {
             Write-Host "引擎 $Latest 高于已实测版 $TestedEngineVersion，未经实测，按你的选择更新。" -ForegroundColor Yellow
         }
         return $true
     }
-    if ($script:UpdateChoice -in @(2, 4)) { return $false }
+    if ($script:UpdateChoice -in @(1, 4)) { return $false }
     # Existing engine: user decides. Flush any buffered keystrokes first
     # (double-click / earlier prompts), ignore every key except Y/N,
     # 30s timeout or non-interactive = keep current engine.
@@ -936,6 +940,28 @@ Write-Host "============================================================" -Foreg
 Write-Host "  Tela Studio 一键安装并启动（不启动 ComfyUI，只读取它的模型）" -ForegroundColor Cyan
 Write-Host "============================================================" -ForegroundColor Cyan
 
+function New-DesktopShortcut {
+    # BAT 本身不能换图标：生成桌面快捷方式并应用光鸟图标
+    try {
+        $icon = Join-Path $RootDir "tela-icon.ico"
+        $bat = Get-ChildItem -Path $RootDir -Filter "*.bat" | Where-Object { $_.Name -like "*安装*" -or $_.Name -like "*启动*" } | Select-Object -First 1
+        if (-not $bat) { $bat = Get-ChildItem -Path $RootDir -Filter "*.bat" | Select-Object -First 1 }
+        if (-not $bat) { return }
+        $desktop = [Environment]::GetFolderPath("Desktop")
+        $lnkPath = Join-Path $desktop "Tela Studio.lnk"
+        $shell = New-Object -ComObject WScript.Shell
+        $lnk = $shell.CreateShortcut($lnkPath)
+        $lnk.TargetPath = $bat.FullName
+        $lnk.WorkingDirectory = $RootDir
+        if (Test-Path $icon) { $lnk.IconLocation = "$icon,0" }
+        $lnk.Description = "Tela Studio 一键安装并启动"
+        $lnk.Save()
+        Write-Host "桌面快捷方式已生成：Tela Studio（光鸟图标）"
+    } catch {
+        Write-Host "桌面快捷方式生成失败，不影响启动：$($_.Exception.Message)"
+    }
+}
+New-DesktopShortcut
 $script:UpdateChoice = Ask-UpdateChoice
 Backup-Config
 if ($script:UpdateChoice -in @(1, 2)) {

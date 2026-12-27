@@ -1284,7 +1284,7 @@
 
     <h3>七、更新四选一与配置备份</h3>
     <ul>
-      <li>启动时询问：1 全部更新（UI+引擎）2 只更新 UI（默认推荐）3 只更新引擎（标注已实测版，高于此未经实测）4 都不更新直接启动。30 秒不选默认只更新 UI；新安装没引擎自动下最新。</li>
+      <li>启动时询问：1 只更新 UI（默认推荐，回车即选）2 全部更新（UI+引擎）3 只更新引擎（标注已实测版，高于此未经实测）4 都不更新直接启动。30 秒不选默认只更新 UI；新安装没引擎自动下最新。</li>
       <li>表头「检查更新」或本页按钮可打开更新弹窗，选好下次启动的更新方式。</li>
       <li>更新前自动备份配置到 backup/日期/（含大模型 API 配置、角色库索引、模型目录设置），更新后自检，丢失/损坏自动恢复并提示。UI 更新不碰 bin/配置/输出/角色库/模型目录；引擎更新失败自动恢复旧引擎。</li>
     </ul>
@@ -1294,7 +1294,7 @@
 <!-- ================= TOPBAR ================= -->
 <header class="topbar">
   <div class="top-l">
-    <div class="logo">T</div>
+    <img src="https://gitee.com/mstzle/Tela-Studio-web/raw/master/studio/static/tela-icon.png" alt="Tela" style="width:30px;height:30px;border-radius:8px;object-fit:cover;" onerror="this.outerHTML='<div class=&quot;logo&quot;>T</div>'" />
     <span class="brand">Tela Studio <button type="button" class="ver-tag mono" id="verTag" title="检查版本更新与最佳兼容 Tela 引擎" onclick="openModal('updateModal')">v0.4.14</button>
       <span class="sub" id="creditLine" style="display:block;font-size:11px;font-weight:400;">作者：假正经 × 假小二 · <span id="creditUiVer">UI</span> · 引擎 <span id="creditEngineVer">检测中</span> · <a href="https://gitee.com/mstzle/Tela-Studio-web" target="_blank" rel="noopener">Gitee 项目 ↗</a><br/>基于 <a href="https://github.com/panxxpan/Tela-H3-Studio" target="_blank" rel="noopener">panxxpan/Tela-H3-Studio</a> 定制</span>
     </span>
@@ -4491,8 +4491,8 @@
         <div style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:7px;">
           <strong style="font-size:12.5px;">启动更新四选一（下次双击一键脚本时按此执行，也可在启动窗口直接按数字键）</strong>
           <div style="display:flex;gap:7px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-sm" onclick="saveUpdateChoice(1)">1 全部更新（UI+引擎）</button>
-            <button type="button" class="btn btn-sm" onclick="saveUpdateChoice(2)">2 只更新 UI（默认推荐）</button>
+            <button type="button" class="btn btn-sm" onclick="saveUpdateChoice(1)">1 只更新 UI（默认推荐）</button>
+            <button type="button" class="btn btn-sm" onclick="saveUpdateChoice(2)">2 全部更新（UI+引擎）</button>
             <button type="button" class="btn btn-sm" onclick="saveUpdateChoice(3)">3 只更新引擎</button>
             <button type="button" class="btn btn-sm" onclick="saveUpdateChoice(4)">4 都不更新</button>
           </div>
