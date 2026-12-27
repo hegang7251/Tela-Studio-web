@@ -944,6 +944,11 @@ function New-DesktopShortcut {
     # BAT 本身不能换图标：生成桌面快捷方式并应用光鸟图标
     try {
         $icon = Join-Path $RootDir "tela-icon.ico"
+        if (-not (Test-Path $icon)) {
+            try {
+                Invoke-WebRequest -Uri "https://gitee.com/mstzle/Tela-Studio-web/raw/master/tela-icon.ico" -OutFile $icon -UseBasicParsing -TimeoutSec 20
+            } catch {}
+        }
         $bat = Get-ChildItem -Path $RootDir -Filter "*.bat" | Where-Object { $_.Name -like "*安装*" -or $_.Name -like "*启动*" } | Select-Object -First 1
         if (-not $bat) { $bat = Get-ChildItem -Path $RootDir -Filter "*.bat" | Select-Object -First 1 }
         if (-not $bat) { return }
