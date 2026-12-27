@@ -12194,42 +12194,42 @@ def api_characters_stitch(req: StitchReq) -> dict[str, Any]:
 # ---- Reference library (姿势/服装/发型) ----
 _REF_CATEGORIES = ("pose", "outfit", "hair")
 _REF_SEED = [
-    {"id": "seed-pose-stand", "category": "pose", "name": "站姿·正面", "tags": ["站姿", "自生成参考卡"], "prompt": "全身站姿，正面平视，双手自然垂放", "path": "", "url": "/api/reference-seed/pose-stand.png"},
-    {"id": "seed-pose-sit", "category": "pose", "name": "坐姿·椅子", "tags": ["坐姿", "自生成参考卡"], "prompt": "坐在椅子上，双腿自然并拢", "path": "", "url": "/api/reference-seed/pose-sit.png"},
-    {"id": "seed-pose-walk", "category": "pose", "name": "走路·动态", "tags": ["走路", "自生成参考卡"], "prompt": "自然行走动态，一脚迈出", "path": "", "url": "/api/reference-seed/pose-walk.png"},
-    {"id": "seed-pose-wave", "category": "pose", "name": "挥手打招呼", "tags": ["挥手打招呼", "自生成参考卡"], "prompt": "抬手挥手打招呼，笑容自然", "path": "", "url": "/api/reference-seed/pose-wave.png"},
-    {"id": "seed-pose-cross", "category": "pose", "name": "抱臂站立", "tags": ["抱臂站立", "自生成参考卡"], "prompt": "双臂抱胸站立，自信姿态", "path": "", "url": "/api/reference-seed/pose-cross.png"},
-    {"id": "seed-pose-lean", "category": "pose", "name": "靠墙站立", "tags": ["靠墙站立", "自生成参考卡"], "prompt": "侧身靠墙，一腿微弯", "path": "", "url": "/api/reference-seed/pose-lean.png"},
-    {"id": "seed-pose-dance", "category": "pose", "name": "跳舞扭动", "tags": ["跳舞扭动", "自生成参考卡"], "prompt": "身体随节奏扭动，手势点缀", "path": "", "url": "/api/reference-seed/pose-dance.png"},
-    {"id": "seed-pose-run", "category": "pose", "name": "奔跑动态", "tags": ["奔跑动态", "自生成参考卡"], "prompt": "向前奔跑，衣摆飘动", "path": "", "url": "/api/reference-seed/pose-run.png"},
-    {"id": "seed-pose-kneel", "category": "pose", "name": "单膝跪地", "tags": ["单膝跪地", "自生成参考卡"], "prompt": "单膝跪地，抬头看镜头", "path": "", "url": "/api/reference-seed/pose-kneel.png"},
-    {"id": "seed-pose-stretch", "category": "pose", "name": "伸懒腰", "tags": ["伸懒腰", "自生成参考卡"], "prompt": "双手上举伸懒腰", "path": "", "url": "/api/reference-seed/pose-stretch.png"},
-    {"id": "seed-pose-phone", "category": "pose", "name": "低头看手机", "tags": ["低头看手机", "自生成参考卡"], "prompt": "低头看手机，日常感", "path": "", "url": "/api/reference-seed/pose-phone.png"},
-    {"id": "seed-pose-coffee", "category": "pose", "name": "端咖啡", "tags": ["端咖啡", "自生成参考卡"], "prompt": "手端咖啡杯，微笑看镜头", "path": "", "url": "/api/reference-seed/pose-coffee.png"},
-    {"id": "seed-outfit-office", "category": "outfit", "name": "办公室职业装", "tags": ["办公室职业装", "自生成参考卡"], "prompt": "白色衬衫配黑色西装裤", "path": "", "url": "/api/reference-seed/outfit-office.png"},
-    {"id": "seed-outfit-dress", "category": "outfit", "name": "晚礼服", "tags": ["晚礼服", "自生成参考卡"], "prompt": "深色修身晚礼服", "path": "", "url": "/api/reference-seed/outfit-dress.png"},
-    {"id": "seed-outfit-casual", "category": "outfit", "name": "日常休闲装", "tags": ["日常休闲装", "自生成参考卡"], "prompt": "纯色上衣配牛仔裤", "path": "", "url": "/api/reference-seed/outfit-casual.png"},
-    {"id": "seed-outfit-suit", "category": "outfit", "name": "西装套装", "tags": ["西装套装", "自生成参考卡"], "prompt": "修身西装套装", "path": "", "url": "/api/reference-seed/outfit-suit.png"},
-    {"id": "seed-outfit-sport", "category": "outfit", "name": "运动装", "tags": ["运动装", "自生成参考卡"], "prompt": "运动上衣配运动裤", "path": "", "url": "/api/reference-seed/outfit-sport.png"},
-    {"id": "seed-outfit-denim", "category": "outfit", "name": "牛仔装", "tags": ["牛仔装", "自生成参考卡"], "prompt": "牛仔外套配牛仔裤", "path": "", "url": "/api/reference-seed/outfit-denim.png"},
-    {"id": "seed-outfit-qipao", "category": "outfit", "name": "旗袍", "tags": ["旗袍", "自生成参考卡"], "prompt": "改良旗袍，东方韵味", "path": "", "url": "/api/reference-seed/outfit-qipao.png"},
-    {"id": "seed-outfit-hoodie", "category": "outfit", "name": "连帽卫衣", "tags": ["连帽卫衣", "自生成参考卡"], "prompt": "宽松连帽卫衣", "path": "", "url": "/api/reference-seed/outfit-hoodie.png"},
-    {"id": "seed-outfit-shirt", "category": "outfit", "name": "衬衫", "tags": ["衬衫", "自生成参考卡"], "prompt": "干净衬衫，袖口挽起", "path": "", "url": "/api/reference-seed/outfit-shirt.png"},
-    {"id": "seed-outfit-skirt", "category": "outfit", "name": "半身裙搭配", "tags": ["半身裙搭配", "自生成参考卡"], "prompt": "上衣配半身裙", "path": "", "url": "/api/reference-seed/outfit-skirt.png"},
-    {"id": "seed-outfit-coat", "category": "outfit", "name": "长款大衣", "tags": ["长款大衣", "自生成参考卡"], "prompt": "长款大衣，气场十足", "path": "", "url": "/api/reference-seed/outfit-coat.png"},
-    {"id": "seed-outfit-tshirt", "category": "outfit", "name": "纯色T恤", "tags": ["纯色T恤", "自生成参考卡"], "prompt": "纯色圆领T恤", "path": "", "url": "/api/reference-seed/outfit-tshirt.png"},
-    {"id": "seed-hair-long", "category": "hair", "name": "蓬松披肩直发", "tags": ["蓬松披肩直发", "自生成参考卡"], "prompt": "蓬松披肩直发，不要卷发", "path": "", "url": "/api/reference-seed/hair-long.png"},
-    {"id": "seed-hair-buzz", "category": "hair", "name": "浓黑寸头", "tags": ["浓黑寸头", "自生成参考卡"], "prompt": "又黑又浓的寸头，鬓角到耳上", "path": "", "url": "/api/reference-seed/hair-buzz.png"},
-    {"id": "seed-hair-ponytail", "category": "hair", "name": "高马尾", "tags": ["高马尾", "自生成参考卡"], "prompt": "高马尾，干净利落", "path": "", "url": "/api/reference-seed/hair-ponytail.png"},
-    {"id": "seed-hair-bob", "category": "hair", "name": "波波头", "tags": ["波波头", "自生成参考卡"], "prompt": "齐肩波波头", "path": "", "url": "/api/reference-seed/hair-bob.png"},
-    {"id": "seed-hair-curly", "category": "hair", "name": "大波浪卷发", "tags": ["大波浪卷发", "自生成参考卡"], "prompt": "大波浪卷发", "path": "", "url": "/api/reference-seed/hair-curly.png"},
-    {"id": "seed-hair-bun", "category": "hair", "name": "丸子头", "tags": ["丸子头", "自生成参考卡"], "prompt": "高丸子头", "path": "", "url": "/api/reference-seed/hair-bun.png"},
-    {"id": "seed-hair-short", "category": "hair", "name": "短碎发", "tags": ["短碎发", "自生成参考卡"], "prompt": "清爽短碎发", "path": "", "url": "/api/reference-seed/hair-short.png"},
-    {"id": "seed-hair-side", "category": "hair", "name": "侧分发型", "tags": ["侧分发型", "自生成参考卡"], "prompt": "侧分，刘海斜分", "path": "", "url": "/api/reference-seed/hair-side.png"},
-    {"id": "seed-hair-braid", "category": "hair", "name": "麻花辫", "tags": ["麻花辫", "自生成参考卡"], "prompt": "单侧麻花辫", "path": "", "url": "/api/reference-seed/hair-braid.png"},
-    {"id": "seed-hair-bangs", "category": "hair", "name": "齐刘海长发", "tags": ["齐刘海长发", "自生成参考卡"], "prompt": "齐刘海配长直发", "path": "", "url": "/api/reference-seed/hair-bangs.png"},
-    {"id": "seed-hair-wavy", "category": "hair", "name": "微卷长发", "tags": ["微卷长发", "自生成参考卡"], "prompt": "微卷长发，自然蓬松", "path": "", "url": "/api/reference-seed/hair-wavy.png"},
-    {"id": "seed-hair-slick", "category": "hair", "name": "背头油头", "tags": ["背头油头", "自生成参考卡"], "prompt": "背头，利落有型", "path": "", "url": "/api/reference-seed/hair-slick.png"},
+    {"id": "seed-pose-stand", "category": "pose", "name": "站姿·正面", "tags": ["站姿", "自生成参考卡"], "prompt": "全身站姿，正面平视，双手自然垂放", "path": "", "url": "/api/reference-seed/pose-stand.jpg"},
+    {"id": "seed-pose-sit", "category": "pose", "name": "坐姿·椅子", "tags": ["坐姿", "自生成参考卡"], "prompt": "坐在椅子上，双腿自然并拢", "path": "", "url": "/api/reference-seed/pose-sit.jpg"},
+    {"id": "seed-pose-walk", "category": "pose", "name": "走路·动态", "tags": ["走路", "自生成参考卡"], "prompt": "自然行走动态，一脚迈出", "path": "", "url": "/api/reference-seed/pose-walk.jpg"},
+    {"id": "seed-pose-wave", "category": "pose", "name": "挥手打招呼", "tags": ["挥手打招呼", "自生成参考卡"], "prompt": "抬手挥手打招呼，笑容自然", "path": "", "url": "/api/reference-seed/pose-wave.jpg"},
+    {"id": "seed-pose-cross", "category": "pose", "name": "抱臂站立", "tags": ["抱臂站立", "自生成参考卡"], "prompt": "双臂抱胸站立，自信姿态", "path": "", "url": "/api/reference-seed/pose-cross.jpg"},
+    {"id": "seed-pose-lean", "category": "pose", "name": "靠墙站立", "tags": ["靠墙站立", "自生成参考卡"], "prompt": "侧身靠墙，一腿微弯", "path": "", "url": "/api/reference-seed/pose-lean.jpg"},
+    {"id": "seed-pose-dance", "category": "pose", "name": "跳舞扭动", "tags": ["跳舞扭动", "自生成参考卡"], "prompt": "身体随节奏扭动，手势点缀", "path": "", "url": "/api/reference-seed/pose-dance.jpg"},
+    {"id": "seed-pose-run", "category": "pose", "name": "奔跑动态", "tags": ["奔跑动态", "自生成参考卡"], "prompt": "向前奔跑，衣摆飘动", "path": "", "url": "/api/reference-seed/pose-run.jpg"},
+    {"id": "seed-pose-kneel", "category": "pose", "name": "单膝跪地", "tags": ["单膝跪地", "自生成参考卡"], "prompt": "单膝跪地，抬头看镜头", "path": "", "url": "/api/reference-seed/pose-kneel.jpg"},
+    {"id": "seed-pose-stretch", "category": "pose", "name": "伸懒腰", "tags": ["伸懒腰", "自生成参考卡"], "prompt": "双手上举伸懒腰", "path": "", "url": "/api/reference-seed/pose-stretch.jpg"},
+    {"id": "seed-pose-phone", "category": "pose", "name": "低头看手机", "tags": ["低头看手机", "自生成参考卡"], "prompt": "低头看手机，日常感", "path": "", "url": "/api/reference-seed/pose-phone.jpg"},
+    {"id": "seed-pose-coffee", "category": "pose", "name": "端咖啡", "tags": ["端咖啡", "自生成参考卡"], "prompt": "手端咖啡杯，微笑看镜头", "path": "", "url": "/api/reference-seed/pose-coffee.jpg"},
+    {"id": "seed-outfit-office", "category": "outfit", "name": "办公室职业装", "tags": ["办公室职业装", "自生成参考卡"], "prompt": "白色衬衫配黑色西装裤", "path": "", "url": "/api/reference-seed/outfit-office.jpg"},
+    {"id": "seed-outfit-dress", "category": "outfit", "name": "晚礼服", "tags": ["晚礼服", "自生成参考卡"], "prompt": "深色修身晚礼服", "path": "", "url": "/api/reference-seed/outfit-dress.jpg"},
+    {"id": "seed-outfit-casual", "category": "outfit", "name": "日常休闲装", "tags": ["日常休闲装", "自生成参考卡"], "prompt": "纯色上衣配牛仔裤", "path": "", "url": "/api/reference-seed/outfit-casual.jpg"},
+    {"id": "seed-outfit-suit", "category": "outfit", "name": "西装套装", "tags": ["西装套装", "自生成参考卡"], "prompt": "修身西装套装", "path": "", "url": "/api/reference-seed/outfit-suit.jpg"},
+    {"id": "seed-outfit-sport", "category": "outfit", "name": "运动装", "tags": ["运动装", "自生成参考卡"], "prompt": "运动上衣配运动裤", "path": "", "url": "/api/reference-seed/outfit-sport.jpg"},
+    {"id": "seed-outfit-denim", "category": "outfit", "name": "牛仔装", "tags": ["牛仔装", "自生成参考卡"], "prompt": "牛仔外套配牛仔裤", "path": "", "url": "/api/reference-seed/outfit-denim.jpg"},
+    {"id": "seed-outfit-qipao", "category": "outfit", "name": "旗袍", "tags": ["旗袍", "自生成参考卡"], "prompt": "改良旗袍，东方韵味", "path": "", "url": "/api/reference-seed/outfit-qipao.jpg"},
+    {"id": "seed-outfit-hoodie", "category": "outfit", "name": "连帽卫衣", "tags": ["连帽卫衣", "自生成参考卡"], "prompt": "宽松连帽卫衣", "path": "", "url": "/api/reference-seed/outfit-hoodie.jpg"},
+    {"id": "seed-outfit-shirt", "category": "outfit", "name": "衬衫", "tags": ["衬衫", "自生成参考卡"], "prompt": "干净衬衫，袖口挽起", "path": "", "url": "/api/reference-seed/outfit-shirt.jpg"},
+    {"id": "seed-outfit-skirt", "category": "outfit", "name": "半身裙搭配", "tags": ["半身裙搭配", "自生成参考卡"], "prompt": "上衣配半身裙", "path": "", "url": "/api/reference-seed/outfit-skirt.jpg"},
+    {"id": "seed-outfit-coat", "category": "outfit", "name": "长款大衣", "tags": ["长款大衣", "自生成参考卡"], "prompt": "长款大衣，气场十足", "path": "", "url": "/api/reference-seed/outfit-coat.jpg"},
+    {"id": "seed-outfit-tshirt", "category": "outfit", "name": "纯色T恤", "tags": ["纯色T恤", "自生成参考卡"], "prompt": "纯色圆领T恤", "path": "", "url": "/api/reference-seed/outfit-tshirt.jpg"},
+    {"id": "seed-hair-long", "category": "hair", "name": "蓬松披肩直发", "tags": ["蓬松披肩直发", "自生成参考卡"], "prompt": "蓬松披肩直发，不要卷发", "path": "", "url": "/api/reference-seed/hair-long.jpg"},
+    {"id": "seed-hair-buzz", "category": "hair", "name": "浓黑寸头", "tags": ["浓黑寸头", "自生成参考卡"], "prompt": "又黑又浓的寸头，鬓角到耳上", "path": "", "url": "/api/reference-seed/hair-buzz.jpg"},
+    {"id": "seed-hair-ponytail", "category": "hair", "name": "高马尾", "tags": ["高马尾", "自生成参考卡"], "prompt": "高马尾，干净利落", "path": "", "url": "/api/reference-seed/hair-ponytail.jpg"},
+    {"id": "seed-hair-bob", "category": "hair", "name": "波波头", "tags": ["波波头", "自生成参考卡"], "prompt": "齐肩波波头", "path": "", "url": "/api/reference-seed/hair-bob.jpg"},
+    {"id": "seed-hair-curly", "category": "hair", "name": "大波浪卷发", "tags": ["大波浪卷发", "自生成参考卡"], "prompt": "大波浪卷发", "path": "", "url": "/api/reference-seed/hair-curly.jpg"},
+    {"id": "seed-hair-bun", "category": "hair", "name": "丸子头", "tags": ["丸子头", "自生成参考卡"], "prompt": "高丸子头", "path": "", "url": "/api/reference-seed/hair-bun.jpg"},
+    {"id": "seed-hair-short", "category": "hair", "name": "短碎发", "tags": ["短碎发", "自生成参考卡"], "prompt": "清爽短碎发", "path": "", "url": "/api/reference-seed/hair-short.jpg"},
+    {"id": "seed-hair-side", "category": "hair", "name": "侧分发型", "tags": ["侧分发型", "自生成参考卡"], "prompt": "侧分，刘海斜分", "path": "", "url": "/api/reference-seed/hair-side.jpg"},
+    {"id": "seed-hair-braid", "category": "hair", "name": "麻花辫", "tags": ["麻花辫", "自生成参考卡"], "prompt": "单侧麻花辫", "path": "", "url": "/api/reference-seed/hair-braid.jpg"},
+    {"id": "seed-hair-bangs", "category": "hair", "name": "齐刘海长发", "tags": ["齐刘海长发", "自生成参考卡"], "prompt": "齐刘海配长直发", "path": "", "url": "/api/reference-seed/hair-bangs.jpg"},
+    {"id": "seed-hair-wavy", "category": "hair", "name": "微卷长发", "tags": ["微卷长发", "自生成参考卡"], "prompt": "微卷长发，自然蓬松", "path": "", "url": "/api/reference-seed/hair-wavy.jpg"},
+    {"id": "seed-hair-slick", "category": "hair", "name": "背头油头", "tags": ["背头油头", "自生成参考卡"], "prompt": "背头，利落有型", "path": "", "url": "/api/reference-seed/hair-slick.jpg"},
 ]
 
 
@@ -12275,9 +12275,56 @@ class RefReq(BaseModel):
     url: str = ""
 
 
+def _scan_ref_folders(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Auto-recognize images the user copies into reference-library/pose|outfit|hair
+    (also 姿势/服装/发型). Filename becomes the name; no import step needed."""
+    import hashlib as _hl
+    root = ROOT_DIR / "reference-library"
+    aliases = {"pose": "pose", "姿势": "pose", "outfit": "outfit", "服装": "outfit", "hair": "hair", "发型": "hair"}
+    known = {it.get("path") for it in items}
+    for folder, cat in aliases.items():
+        d = root / folder
+        d.mkdir(parents=True, exist_ok=True)
+        for fp in sorted(d.iterdir()):
+            if fp.is_file() and fp.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp", ".bmp"} and str(fp) not in known:
+                rid = "local-" + _hl.md5(str(fp).encode()).hexdigest()[:12]
+                items.append({"id": rid, "category": cat, "name": fp.stem, "tags": ["本地拷贝"],
+                              "prompt": fp.stem, "path": str(fp),
+                              "url": f"/api/reference-file/{cat}/{fp.name}"})
+    return items
+
+
+@app.get("/api/reference-file/{cat}/{name}")
+def api_ref_file(cat: str, name: str):
+    from fastapi.responses import FileResponse as _FR
+    root = (ROOT_DIR / "reference-library").resolve()
+    for folder in (cat, {"pose": "姿势", "outfit": "服装", "hair": "发型"}.get(cat, cat)):
+        target = (root / folder / name).resolve()
+        if root in target.parents and target.is_file():
+            return _FR(str(target))
+    raise HTTPException(status_code=404, detail="参考图不存在")
+
+
+@app.get("/api/reference-library/verify")
+def api_ref_verify() -> dict[str, Any]:
+    """Pre-delivery verification: counts per category, broken urls, local files."""
+    items = _scan_ref_folders(_load_refs())
+    report: dict[str, Any] = {"ok": True, "total": len(items), "by_category": {}, "broken": []}
+    for cat in _REF_CATEGORIES:
+        report["by_category"][cat] = sum(1 for x in items if x["category"] == cat)
+    for x in items:
+        if x.get("path") and not Path(x["path"]).is_file():
+            report["broken"].append(x["name"])
+        if not x.get("url"):
+            report["broken"].append(x["name"] + "(无图)")
+    report["ok"] = not report["broken"]
+    report["root"] = str(ROOT_DIR / "reference-library")
+    return report
+
+
 @app.get("/api/reference-library")
 def api_ref_list() -> dict[str, Any]:
-    return {"ok": True, "items": _load_refs()}
+    return {"ok": True, "items": _scan_ref_folders(_load_refs())}
 
 
 @app.post("/api/reference-library")
@@ -12314,106 +12361,20 @@ def api_ref_delete(rid: str) -> dict[str, Any]:
 
 @app.get("/api/reference-seed/{name}")
 def api_ref_seed_image(name: str):
-    """Seed cards are generated locally (binary files never arrive via git pull
-    from GitHub), so thumbnails always display offline."""
-    seed = next((x for x in _REF_SEED if x["url"].endswith("/" + name)), None)
-    if seed is None:
-        raise HTTPException(status_code=404, detail="参考卡不存在")
+    """Self-generated reference photos embedded as base64: offline, no broken links."""
+    from fastapi.responses import Response as _Resp
+    import base64 as _b64
     try:
-        from PIL import Image as _Img, ImageDraw as _Draw, ImageFilter as _Flt
-        import math as _m
-        cat = {"pose": 0, "outfit": 1, "hair": 2}[seed["category"]]
-        palettes = [((219, 234, 254), (147, 197, 253)), ((252, 231, 243), (249, 168, 212)), ((209, 250, 229), (110, 231, 183))]
-        top, bot = palettes[cat]
-        W, H = 420, 560
-        img = _Img.new("RGB", (W, H), top)
-        d = _Draw.Draw(img)
-        for y in range(H):
-            r = int(top[0] + (bot[0] - top[0]) * y / H)
-            g = int(top[1] + (bot[1] - top[1]) * y / H)
-            b = int(top[2] + (bot[2] - top[2]) * y / H)
-            d.line([(0, y), (W, y)], fill=(r, g, b))
-        d.ellipse([70, 60, 350, 500], fill=(255, 255, 255))
-        img = img.filter(_Flt.GaussianBlur(0.6))
-        d = _Draw.Draw(img)
-        cx = W // 2
-        skin, shade, dark = (244, 199, 160), (222, 168, 128), (51, 65, 85)
-        h = int(__import__("hashlib").md5(name.encode()).hexdigest()[:6], 16)
-        variant = h % 12
-
-        def limb(x1, y1, x2, y2, wdt, color=skin):
-            d.line([(x1, y1), (x2, y2)], fill=color, width=wdt)
-            d.ellipse([x1 - wdt // 2, y1 - wdt // 2, x1 + wdt // 2, y1 + wdt // 2], fill=color)
-            d.ellipse([x2 - wdt // 2, y2 - wdt // 2, x2 + wdt // 2, y2 + wdt // 2], fill=color)
-
-        def head(cy=118, hair_style=0):
-            if hair_style == 0:  # long straight
-                d.rounded_rectangle([cx - 52, cy - 46, cx + 52, cy + 150], 46, fill=dark)
-            elif hair_style == 1:  # bob
-                d.rounded_rectangle([cx - 50, cy - 46, cx + 50, cy + 62], 44, fill=dark)
-            elif hair_style == 2:  # ponytail
-                limb(cx + 34, cy - 34, cx + 78, cy + 130, 30, dark)
-            elif hair_style == 3:  # bun
-                d.ellipse([cx - 20, cy - 78, cx + 20, cy - 38], fill=dark)
-            elif hair_style == 4:  # waves
-                for k in range(5):
-                    d.ellipse([cx - 62, cy - 20 + k * 34, cx - 22, cy + 26 + k * 34], fill=dark)
-                    d.ellipse([cx + 22, cy - 20 + k * 34, cx + 62, cy + 26 + k * 34], fill=dark)
-            d.ellipse([cx - 38, cy - 42, cx + 38, cy + 48], fill=skin)
-            d.pieslice([cx - 42, cy - 52, cx + 42, cy + 22], 180, 360, fill=dark)
-            d.ellipse([cx - 16, cy + 2, cx - 8, cy + 12], fill=dark)
-            d.ellipse([cx + 8, cy + 2, cx + 16, cy + 12], fill=dark)
-            d.arc([cx - 12, cy + 14, cx + 12, cy + 34], 15, 165, fill=(190, 90, 90), width=3)
-            d.ellipse([cx - 30, cy + 16, cx - 14, cy + 28], fill=(251, 180, 170))
-            d.ellipse([cx + 14, cy + 16, cx + 30, cy + 28], fill=(251, 180, 170))
-
-        def dress(color, length=430, flare=92):
-            d.polygon([(cx - 34, 176), (cx + 34, 176), (cx + flare, length), (cx - flare, length)], fill=color)
-            d.rounded_rectangle([cx - 40, 168, cx + 40, 238], 18, fill=color)
-            d.line([(cx - 34, 250), (cx + 34, 250)], fill=(255, 255, 255), width=6)
-
-        def outfit_body(i):
-            cols = [(30, 41, 59), (127, 29, 29), (59, 130, 246), (17, 24, 39), (22, 163, 74), (30, 64, 175),
-                    (190, 24, 93), (100, 116, 139), (248, 250, 252), (219, 39, 119), (120, 53, 15), (234, 179, 8)]
-            c = cols[i % len(cols)]
-            limb(cx - 38, 196, cx - 86, 320, 26, c)
-            limb(cx + 38, 196, cx + 86, 320, 26, c)
-            if i % 3 == 0:
-                dress(c, 452, 96)
-            elif i % 3 == 1:
-                d.rounded_rectangle([cx - 46, 168, cx + 46, 310], 16, fill=c)
-                limb(cx - 22, 310, cx - 26, 470, 34, (51, 65, 85))
-                limb(cx + 22, 310, cx + 26, 470, 34, (51, 65, 85))
-            else:
-                d.rounded_rectangle([cx - 52, 168, cx + 52, 292], 16, fill=c)
-                d.polygon([(cx - 52, 292), (cx + 52, 292), (cx + 78, 410), (cx - 78, 410)], fill=(71, 85, 105))
-                limb(cx - 24, 410, cx - 26, 478, 24)
-                limb(cx + 24, 410, cx + 26, 478, 24)
-            d.line([(cx, 176), (cx, 280)], fill=(255, 255, 255), width=4)
-
-        if cat == 2:
-            head(150, variant % 5)
-            dress((16, 185, 129), 470, 84)
-            limb(cx - 38, 210, cx - 82, 330, 24)
-            limb(cx + 38, 210, cx + 82, 330, 24)
-        elif cat == 1:
-            head(118, variant % 5)
-            outfit_body(variant)
-        else:
-            head(118, variant % 5)
-            ang = (variant - 6) / 6
-            dress((59, 130, 246), 400, 78)
-            limb(cx - 36, 196, cx - 36 - 76 * _m.sin(ang + 1.1), 196 + 104 * _m.cos(ang + 1.1), 24)
-            limb(cx + 36, 196, cx + 36 + 76 * _m.sin(ang - 1.1), 196 + 104 * _m.cos(ang - 1.1), 24)
-            limb(cx - 22, 398, cx - 22 - 44 * _m.sin(ang), 492, 26)
-            limb(cx + 22, 398, cx + 22 + 44 * _m.sin(ang + .6), 492, 26)
-        import io as _io
-        buf = _io.BytesIO()
-        img.save(buf, "PNG")
-        from fastapi.responses import Response as _Resp
-        return _Resp(content=buf.getvalue(), media_type="image/png")
-    except ImportError:
-        raise HTTPException(status_code=500, detail="Pillow 未安装")
+        from studio.ref_cards import REF_CARDS
+    except Exception:
+        try:
+            from ref_cards import REF_CARDS  # type: ignore
+        except Exception:
+            REF_CARDS = {}
+    data = REF_CARDS.get(name) or REF_CARDS.get(name.replace(".png", ".jpg"))
+    if not data:
+        raise HTTPException(status_code=404, detail="参考卡不存在")
+    return _Resp(content=_b64.b64decode(data), media_type="image/jpeg")
 
 class OutputDeleteReq(BaseModel):
     path: str

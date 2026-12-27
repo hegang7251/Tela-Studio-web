@@ -1453,28 +1453,72 @@
       </div>
     </div>
 
-    <!-- ===== BEGINNER: REFERENCE LIBRARY 参考库 ===== -->
+    <!-- ===== BEGINNER: REFERENCE LIBRARY 参考库（macOS 风格） ===== -->
     <div id="b-reference" class="stack hidden">
-      <div class="card">
-        <div class="step-hd"><div class="step-t">参考库（姿势 / 服装 / 发型）</div></div>
-        <div class="sub">本地参考库，图和标签存在 reference-library 文件夹。种子为文字参考，导入自己的图打标签即可。点选后与角色三件套联动，新手不用写词。</div>
-        <div id="refSelectionSummary" style="font-weight:700;margin:8px 0;"></div>
-        <button type="button" class="btn btn-blue" onclick="applyRefTrio()">三件套带入生成（角色+姿势+服装）</button>
+      <style>
+        .ref-hero { padding: 34px 30px 10px; text-align: center; }
+        .ref-hero h2 { font-size: 30px; font-weight: 700; letter-spacing: -.02em; margin: 0 0 6px; }
+        .ref-hero p { color: var(--ink-2); margin: 0; font-size: 14px; }
+        .ref-entries { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 18px; padding: 22px; }
+        .ref-entry { position: relative; border-radius: 22px; overflow: hidden; cursor: pointer; aspect-ratio: 4/5;
+          box-shadow: 0 12px 34px rgba(15,23,42,.16); transition: transform .25s ease, box-shadow .25s ease; }
+        .ref-entry:hover { transform: translateY(-5px) scale(1.015); box-shadow: 0 22px 44px rgba(15,23,42,.24); }
+        .ref-entry img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .ref-entry .glass { position: absolute; left: 14px; right: 14px; bottom: 14px; padding: 13px 16px; border-radius: 16px;
+          background: rgba(255,255,255,.55); backdrop-filter: blur(18px) saturate(1.6); -webkit-backdrop-filter: blur(18px) saturate(1.6);
+          border: 1px solid rgba(255,255,255,.65); color: #0f172a; }
+        .ref-entry .glass b { font-size: 19px; letter-spacing: -.01em; }
+        .ref-entry .glass span { display: block; font-size: 12.5px; opacity: .72; margin-top: 2px; }
+        .ref-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 16px; padding: 6px 22px 22px; }
+        .ref-card { border-radius: 18px; overflow: hidden; cursor: pointer; background: rgba(255,255,255,.6);
+          backdrop-filter: blur(14px); border: 2px solid transparent; box-shadow: 0 8px 24px rgba(15,23,42,.10);
+          transition: transform .22s ease, border-color .22s ease; }
+        .ref-card:hover { transform: translateY(-4px); }
+        .ref-card.selected { border-color: var(--blue, #2563eb); }
+        .ref-card img { width: 100%; height: 190px; object-fit: cover; display: block; }
+        .ref-card .meta { padding: 10px 13px 12px; }
+        .ref-card .meta b { font-size: 14.5px; }
+        .ref-card .meta span { display: block; font-size: 12px; color: var(--ink-2); margin-top: 2px; }
+        .ref-back { margin: 18px 22px 0; }
+      </style>
+      <div class="card" style="border-radius:26px;overflow:hidden;background:linear-gradient(160deg,rgba(219,234,254,.65),rgba(252,231,243,.55) 55%,rgba(209,250,229,.6));">
+        <div class="ref-hero">
+          <h2>参考资料</h2>
+          <p>选姿势、服装、发型，与角色定妆三件套联动，新手不用写词。</p>
+          <div id="refSelectionSummary" style="font-weight:700;margin-top:14px;"></div>
+          <button type="button" class="btn btn-blue" style="margin-top:10px;border-radius:999px;padding:9px 22px;" onclick="applyRefTrio()">三件套带入生成</button>
+        </div>
+        <div id="refEntries" class="ref-entries">
+          <div class="ref-entry" onclick="openRefCategory('pose')">
+            <img src="/api/reference-seed/pose-dance.jpg" alt="姿势" />
+            <div class="glass"><b>姿势</b><span>站姿 · 坐姿 · 跳舞 · 动态</span></div>
+          </div>
+          <div class="ref-entry" onclick="openRefCategory('outfit')">
+            <img src="/api/reference-seed/outfit-dress.jpg" alt="服装" />
+            <div class="glass"><b>服装</b><span>职业装 · 礼服 · 日常 · 旗袍</span></div>
+          </div>
+          <div class="ref-entry" onclick="openRefCategory('hair')">
+            <img src="/api/reference-seed/hair-long.jpg" alt="发型" />
+            <div class="glass"><b>发型</b><span>长发 · 马尾 · 波波头 · 卷发</span></div>
+          </div>
+        </div>
+        <div id="refListWrap" class="hidden">
+          <button type="button" class="btn btn-sm ref-back" style="border-radius:999px;" onclick="closeRefCategory()">‹ 返回参考资料</button>
+          <div id="refListTitle" style="font-size:22px;font-weight:700;padding:12px 22px 4px;"></div>
+          <div id="refGrid" class="ref-grid"></div>
+        </div>
       </div>
-      <div class="card"><div class="lbl">姿势</div><div id="refList_pose" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;"></div></div>
-      <div class="card"><div class="lbl">服装</div><div id="refList_outfit" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;"></div></div>
-      <div class="card"><div class="lbl">发型</div><div id="refList_hair" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;"></div></div>
-      <div class="card">
-        <div class="step-hd"><div class="step-t">导入参考图</div></div>
+      <div class="card" style="border-radius:22px;">
+        <div class="step-hd"><div class="step-t">导入自己的参考图</div></div>
         <div style="display:flex;gap:7px;flex-wrap:wrap;">
-          <select id="refImportCategory" style="background:var(--surface);padding:6px 8px;">
+          <select id="refImportCategory" style="background:var(--surface);padding:6px 8px;border-radius:10px;">
             <option value="pose">姿势</option><option value="outfit">服装</option><option value="hair">发型</option>
           </select>
           <input type="text" id="refImportName" placeholder="名称" />
           <input type="text" id="refImportTags" placeholder="标签，空格分隔" />
           <input type="text" id="refImportPrompt" placeholder="提示词描述（拼词用）" style="flex:1;" />
         </div>
-        <div style="border:2px dashed var(--blue,#2563eb);border-radius:12px;padding:22px;text-align:center;cursor:pointer;margin-top:8px;"
+        <div style="border:2px dashed var(--blue,#2563eb);border-radius:16px;padding:22px;text-align:center;cursor:pointer;margin-top:8px;"
              onclick="document.getElementById('refImportInput').click()"
              ondragover="event.preventDefault()"
              ondrop="event.preventDefault();const i=document.getElementById('refImportInput');i.files=event.dataTransfer.files;importRefImage(i)">
@@ -1483,6 +1527,7 @@
         <input type="file" id="refImportInput" accept="image/*" class="hidden" onchange="importRefImage(this)" />
       </div>
     </div>
+
 
     <!-- ===== BEGINNER: SWAP ===== -->
     <div id="b-swap" class="stack">
@@ -9765,7 +9810,7 @@ function applyQuickDefaults() {
   renderQuickResRow();
 }
 
-const UI_VERSION = 'UI 2026-12-27.18';
+const UI_VERSION = 'UI 2026-12-27.19';
 const MODULE_NAMES = { swap: '视频换人', video: '视频生成', image: '超清生图', upscale: '高清超分', character: '定妆照', reference: '参考库' };
 function currentKind() { return task === 'upscale' ? 'image' : task; }
 function renderCanvasToolbar() {
@@ -10180,17 +10225,32 @@ async function loadRefLibrary() {
   } catch (e) { refLibrary = []; }
   renderRefLibrary();
 }
+let refOpenCategory = null;
+function openRefCategory(cat) {
+  refOpenCategory = cat;
+  document.getElementById('refEntries')?.classList.add('hidden');
+  document.getElementById('refListWrap')?.classList.remove('hidden');
+  renderRefLibrary();
+}
+function closeRefCategory() {
+  refOpenCategory = null;
+  document.getElementById('refEntries')?.classList.remove('hidden');
+  document.getElementById('refListWrap')?.classList.add('hidden');
+  renderRefLibrary();
+}
 function renderRefLibrary() {
-  for (const cat of ['pose', 'outfit', 'hair']) {
-    const box = document.getElementById('refList_' + cat);
-    if (!box) continue;
+  const titles = { pose: '姿势', outfit: '服装', hair: '发型' };
+  const title = document.getElementById('refListTitle');
+  if (title && refOpenCategory) title.textContent = titles[refOpenCategory];
+  const grid = document.getElementById('refGrid');
+  if (grid && refOpenCategory) {
+    const cat = refOpenCategory;
     const items = refLibrary.filter(x => x.category === cat);
-    box.innerHTML = items.length ? items.map(x => `
-      <div onclick="selectRef('${cat}','${x.id}')" style="cursor:pointer;border:2px solid ${refSelection[cat]?.id === x.id ? 'var(--blue)' : 'var(--line)'};border-radius:10px;padding:8px;">
-        ${x.url ? `<img src="${esc(x.url)}" onerror="this.onerror=null;this.src='/api/reference-seed/${esc(x.id.replace('seed-',''))}.png'" style="width:100%;height:110px;object-fit:cover;border-radius:7px;" />` : '<div style="height:110px;display:flex;align-items:center;justify-content:center;background:var(--soft);border-radius:7px;" class="sub">文字参考</div>'}
-        <div style="font-weight:600;margin-top:5px;">${esc(x.name)}</div>
-        <div class="sub">${esc((x.tags || []).join(' · '))}</div>
-        <button type="button" class="btn btn-sm" onclick="event.stopPropagation();deleteRef('${x.id}')">删除</button>
+    grid.innerHTML = items.length ? items.map(x => `
+      <div class="ref-card ${refSelection[cat]?.id === x.id ? 'selected' : ''}" onclick="selectRef('${cat}','${x.id}')">
+        ${x.url ? `<img src="${esc(x.url)}" onerror="this.onerror=null;this.src='/api/reference-seed/${esc(x.id.replace('seed-',''))}.jpg'" />` : ''}
+        <div class="meta"><b>${esc(x.name)}</b><span>${esc((x.tags || []).join(' · '))}</span>
+        <button type="button" class="btn btn-sm" style="margin-top:7px;border-radius:999px;" onclick="event.stopPropagation();deleteRef('${x.id}')">删除</button></div>
       </div>`).join('')
       : '<div class="sub">暂无，导入自己的参考图。</div>';
   }
