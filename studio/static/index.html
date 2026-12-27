@@ -3653,6 +3653,7 @@
 <!-- ================= SHARED RIGHT STAGE TEMPLATE ================= -->
 <template id="tplStage">
   <div class="stage-card">
+    <div id="imageResultGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:8px;"></div>
     <div id="canvasToolbar" style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-bottom:11px;border:1px solid var(--line);border-radius:11px;padding:9px 12px;background:var(--soft);">
       <strong id="canvasModuleName" style="font-size:14px;">当前模块</strong>
       <span style="flex:1;"></span>
@@ -9595,6 +9596,48 @@ function quickResHint(kind, preset) {
   }
   return { text: '', warn: false };
 }
+let modelResident = false;
+function onImageBatchCount(v) {
+  state.image.batchCount = Number(v) || 1;
+  state.image.batchSeedMode = 'increment';
+  localStorage.setItem('tela_image_batch_count', String(state.image.batchCount));
+  toast('生图张数：' + state.image.batchCount + ' 张，种子逐张递增，一次排队批量出。');
+}
+const IMAGE_PRESETS = {
+  fast: { mp: '1mp', steps: 12, label: '快速出图（小档低步数）' },
+  balanced: { mp: '2mp', steps: 20, label: '均衡' },
+  quality: { mp: '4mp', steps: 30, label: '高质量（大档，专家向）' }
+};
+function applyImagePreset(k) {
+  const preset = IMAGE_PRESETS[k];
+  if (!preset) return;
+  const vram = quickVramGb();
+  state.image.mp = (k === 'quality' && vram > 0 && vram < 16) ? '2mp' : preset.mp;
+  const stepsEl = document.getElementById('piSteps');
+  if (stepsEl) stepsEl.value = preset.steps;
+  state.image.presetSteps = preset.steps;
+  syncImgField('mp', state.image.mp);
+  renderQuickResRow();
+  toast('已套用' + preset.label + '：' + state.image.mp + ' / ' + preset.steps + ' 步' +
+    (k === 'quality' && vram > 0 && vram < 16 ? '（12GB 显存已自动降到 2mp 防爆）' : ''));
+}
+function useAsRefImage(path, url) {
+  state.image.refs = [{ path, url, name: '批量结果参考图', sizeMode: 'auto', promptOnly: false }];
+  toast('已选作生图参考图。');
+  schedulePreview(true);
+}
+function releaseModelResident() {
+  modelResident = false;
+  renderQuickResRow();
+  toast('已释放常驻标记，下次生图重新加载模型。');
+}
+function vramTidyHint() {
+  const vram = quickVramGb();
+  if (vram > 0 && vram < 16) {
+    return '12GB 显存提醒：生成前请先卸载本地大模型（如 LocModel/Ollama 里的模型），关掉占显存的程序，再生成更稳更快。';
+  }
+  return '';
+}
 function renderQuickResRow() {
   for (const ctaId of ['bCta', 'pCta']) {
     const cta = document.getElementById(ctaId);
@@ -9629,6 +9672,16 @@ function renderQuickResRow() {
       html += `<select id="${rowId}Sel" style="background:var(--surface);padding:5px 8px;font-size:12px;" onchange="onQuickResChange('swap', this.value)">` +
         ['auto', '9:16', '16:9', '1:1', '3:4', '4:3'].map(a =>
           `<option value="${a}" ${state.swap.aspect === a ? 'selected' : ''}>${a === 'auto' ? '跟随原视频' : a}</option>`).join('') + '</select>';
+    }
+    if (kind === 'image') {
+      const cnt = Number(state.image.batchCount) || 1;
+      html += '<span class="sub">张数</span><select style="background:var(--surface);padding:5px 8px;font-size:12px;" onchange="onImageBatchCount(this.value)" title="一次排队批量出图，种子逐张递增可复现">' +
+        [1, 2, 4, 8].map(n => `<option value="${n}" ${n === cnt ? 'selected' : ''}>${n} 张</option>`).join('') + '</select>';
+      html += '<span class="sub">预设</span>' +
+        [['fast', '快速出图'], ['balanced', '均衡'], ['quality', '高质量']].map(([k, label]) =>
+          `<button type="button" class="btn btn-sm" onclick="applyImagePreset('${k}')">${label}</button>`).join('');
+      html += `<span class="sub" id="${rowId}Resident">${modelResident ? '● 生图模型常驻中（连出不冷启动）' : '○ 生图模型未常驻'}</span>` +
+        (modelResident ? '<button type="button" class="btn btn-sm" onclick="releaseModelResident()">释放</button>' : '');
     }
     if (kind === 'video') {
       const savedSec = localStorage.getItem('tela_quicksec_video') || String(state.video.seconds || 5);
@@ -9671,7 +9724,7 @@ function applyQuickDefaults() {
   renderQuickResRow();
 }
 
-const UI_VERSION = 'UI 2026-12-27.12';
+const UI_VERSION = 'UI 2026-12-27.13';
 const MODULE_NAMES = { swap: '视频换人', video: '视频生成', image: '超清生图', upscale: '高清超分', character: '定妆照' };
 function currentKind() { return task === 'upscale' ? 'image' : task; }
 function renderCanvasToolbar() {
@@ -10926,7 +10979,7 @@ function buildTaskPayload(forSubmit = false) {
     diff_diffusion: isImgInpaint ? (state.image.diffDiffusion || 'auto') : 'auto',
     facefix: isImgInpaint ? !!state.image.facefix : false,
     refmods: _normalizeRefmodItems(state.image.refmods),
-    steps: isPro ? Math.round(numOr(document.getElementById('piSteps').value, 0)) : 0,
+    steps: isPro ? Math.round(numOr(document.getElementById('piSteps').value, 0)) : (state.image.presetSteps || 0),
     cfg: isPro ? (Number(document.getElementById('piCfg').value) || 1.0) : 1.0,
     seed: isPro ? Math.round(numOr(document.getElementById('piSeed').value, -1)) : (state.image.seedLock ?? -1),
     out_name: state.image.outName || '',
@@ -11432,6 +11485,9 @@ async function submitGeneration(skipWarningConfirm = false, queueMode = false) {
       }
     }
     if (task === 'image') {
+      const hint = vramTidyHint();
+      if (hint && !modelResident) toast(hint);
+      modelResident = true;
       if (state.image.submode === 'inpaint') {
         if (!state.image.canvasPath) {
           if (mode === 'pro') expandStep('pi-2');
@@ -14568,6 +14624,12 @@ window.addEventListener('DOMContentLoaded', async () => {
   setShotsMode('frames', { silent: true });
   await Promise.all([loadStatus(), loadRecipes(), loadPromptBank(), loadGallery()]);
   renderAllPromptAnchors(); renderCanvasToolbar(); loadAiModelSelects(); applyQuickDefaults(); checkUnfinishedDownloads(); loadCharacterLibrary();
+  state.image.batchCount = Number(localStorage.getItem('tela_image_batch_count')) || 1;
+  state.image.batchSeedMode = 'increment';
+  if (quickVramGb() > 0 && quickVramGb() < 16 && !localStorage.getItem('tela_image_preset_applied')) {
+    applyImagePreset('fast');
+    localStorage.setItem('tela_image_preset_applied', '1');
+  }
   setInterval(async () => {
     try {
       const st = await apiJson('/api/task');
@@ -14579,6 +14641,19 @@ window.addEventListener('DOMContentLoaded', async () => {
         chip.textContent = '⬇ 后台下载中：' + active.map(x => x.name || x.id).join('、');
         chip.classList.remove('hidden');
       } else chip.classList.add('hidden');
+      const outs = st.last_result?.outputs || st.last_result?.output_urls || [];
+      const grid = document.getElementById('imageResultGrid');
+      if (grid && Array.isArray(outs) && outs.length > 1) {
+        grid.innerHTML = outs.map((o, i) => {
+          const url = typeof o === 'string' ? o : (o.url || o.output_url || '');
+          const path = typeof o === 'string' ? o : (o.path || o.output_path || '');
+          return `<div><img src="${esc(url)}" style="width:100%;border-radius:9px;" />
+            <div style="display:flex;gap:5px;margin-top:4px;">
+              <a class="btn btn-sm" href="${esc(url)}" download>保存第${i + 1}张</a>
+              <button type="button" class="btn btn-sm" onclick="useAsRefImage('${esc(path)}','${esc(url)}')">选作参考图</button>
+            </div></div>`;
+        }).join('');
+      }
     } catch (e) {}
   }, 4000);
   syncLayoutStickyOffsets();
