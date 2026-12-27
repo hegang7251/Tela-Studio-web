@@ -12153,6 +12153,47 @@ def api_download_bundle(req: DownloadBundleReq) -> dict[str, Any]:
     return {"ok": True, "models_dir": str(models_dir), "precision": prec, "queued_models": len(missing_ids), "model_ids": missing_ids}
 
 
+class DownloadPlanReq(BaseModel):
+    model_ids: list[str] = []
+    path: str = ""
+    precision: str = ""
+    playstyles: list[str] = []
+
+
+@app.post("/api/download/plan")
+def api_download_plan(req: DownloadPlanReq) -> dict[str, Any]:
+    """Manual/auto choice plan: resolve ids (or bundle) to files+urls+target dirs."""
+    cfg = load_config()
+    raw = req.path.strip().strip('"') or cfg.get("models_dir", "")
+    models_dir = Path(raw) if raw else Path("")
+    ids = list(dict.fromkeys(req.model_ids))
+    if not ids and req.precision:
+        doc = run_tela_doctor(str(models_dir))
+        gpu_cc = doc.get("gpu_cc", 0)
+        prec = req.precision
+        if prec == "auto":
+            prec = doc.get("recommended_precision", "int4")
+        target_ids = build_bundle_model_ids(prec, req.playstyles, gpu_cc=gpu_cc)
+        scan = scan_models_directory(models_dir, gpu_cc=gpu_cc,
+                                     extra_roots=_fallback_model_roots(cfg, doc),
+                                     tela_version=str(doc.get("tela_version") or ""))
+        installed_map = {c["id"]: c["installed"] for c in scan["catalog"]}
+        ids = [mid for mid in target_ids if not installed_map.get(mid, False)]
+    by_id = {m["id"]: m for m in MODEL_CATALOG}
+    items = []
+    for mid in ids:
+        item = by_id.get(mid)
+        if not item:
+            continue
+        items.append({
+            "id": item["id"], "name": item["name"], "size_gb": item.get("size_gb"),
+            "filename": item["filename"], "category": item["category"],
+            "target_dir": str(models_dir / item["category"]) if raw else item["category"],
+            "urls": _catalog_download_urls(item),
+        })
+    return {"ok": True, "models_dir": str(models_dir), "items": items}
+
+
 # ==============================================================================
 # ComfyUI model import (scan main models, pull with companions)
 # ==============================================================================
