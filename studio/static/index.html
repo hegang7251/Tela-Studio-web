@@ -9335,17 +9335,13 @@ async function scanComfyModels(btn) {
       ? `<div class="sub" style="margin-top:4px;">配套文件（文本编码器/VAE，将一并处理）：</div>` + comps.map(c => `<label style="display:flex;gap:6px;align-items:center;"><input type="checkbox" class="comfy-comp-chk" value="${esc(c.rel)}" checked /><span style="flex:1;">${esc(c.rel)}（${c.size_gb} GB）</span></label>`).join('')
       : '<div class="sub">源目录里没有配套文本编码器/VAE。</div>';
     if (missing.length) {
-      html += `<div style="margin-top:4px;color:#B45309;">缺失必需配套文件 ${missing.length} 项，可自动下载（魔搭→HF-Mirror→HuggingFace）或手动下载：</div>` +
-        missing.map(m => {
-          const u = m.urls || {};
-          const links = [
-            u.modelscope ? `<a href="${esc(u.modelscope)}" target="_blank">魔搭镜像（国内优先）</a>` : '',
-            u.hf_mirror ? `<a href="${esc(u.hf_mirror)}" target="_blank">HF-Mirror 镜像</a>` : '',
-            u.huggingface ? `<a href="${esc(u.huggingface)}" target="_blank">HuggingFace 官方</a>` : '',
-          ].filter(Boolean).join(' · ');
-          return `<div>${esc(m.name)}（${m.size_gb} GB）<br/><span class="sub">手动下载：${links}，放进 ${esc(m.target_dir)}，文件名不能改：${esc(m.filename)}</span></div>`;
-        }).join('') +
-        `<div style="display:flex;gap:6px;"><button type="button" class="btn btn-sm btn-blue" onclick="downloadMissingCompanions(this)">自动下载缺失配套（显示进度）</button></div>`;
+      html += `<div style="margin-top:4px;color:#B45309;font-weight:600;">缺失必需配套文件 ${missing.length} 项：${missing.map(m => esc(m.name)).join('、')}。请选择补齐方式：</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm btn-blue" onclick="downloadMissingCompanions(this)">自动下载（魔搭→HF-Mirror→HuggingFace，显示进度）</button>
+          <button type="button" class="btn btn-sm" onclick="showManualCompanions()">手动下载（给地址和存放目录）</button>
+          <span class="sub">自动默认下到 Tela 模型目录（模型管家顶部所填），不下进 ComfyUI 目录</span>
+        </div>
+        <div id="mgrComfyManualPanel" class="hidden" style="display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:9px;padding:9px 11px;background:var(--surface);"></div>`;
     }
     html += `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
       <button type="button" class="btn btn-sm btn-blue" onclick="importComfyModels('reference', this)">登记引用（只记路径，不占双份硬盘）</button>
@@ -9388,6 +9384,36 @@ async function unregisterComfyDir(btn) {
     scanComfyModels(document.getElementById('mgrComfyScanBtn'));
   } catch (err) { toast(err.message); }
   finally { btn.disabled = false; }
+}
+function copyTextFallback(text, btn) {
+  const done = () => { if (btn) { const o = btn.textContent; btn.textContent = '已复制'; setTimeout(() => btn.textContent = o, 1500); } };
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done).catch(() => prompt('复制下面内容：', text));
+  else prompt('复制下面内容：', text);
+}
+function showManualCompanions() {
+  const panel = document.getElementById('mgrComfyManualPanel');
+  const missing = comfyScanCache?.missing_companions || [];
+  if (!panel || !missing.length) return;
+  const base = (document.getElementById('mgrDirInput')?.value.trim()) || appStatus?.config?.models_dir || '';
+  const sep = base.includes('\\') ? '\\' : '/';
+  panel.classList.remove('hidden');
+  panel.innerHTML = '<div style="font-weight:600;">手动下载清单：逐个下载后放进对应完整目录，文件名不能改，放好后重新扫描确认。</div>' +
+    missing.map((m, i) => {
+      const u = m.urls || {};
+      const fullDir = base ? base.replace(/[\\/]+$/, '') + sep + m.target_dir : '（先在模型管家顶部填写 Tela 模型目录）\\' + m.target_dir;
+      const links = [
+        u.huggingface ? `<a href="${esc(u.huggingface)}" target="_blank">HuggingFace 官方（默认）</a>` : '',
+        u.modelscope ? `<a href="${esc(u.modelscope)}" target="_blank">魔搭镜像（国内优先）</a>` : '',
+        u.hf_mirror ? `<a href="${esc(u.hf_mirror)}" target="_blank">HF-Mirror 镜像（国内优先）</a>` : '',
+      ].filter(Boolean).join(' · ');
+      return `<div style="border-top:1px dashed var(--line);padding-top:6px;">
+        <div>${i + 1}. ${esc(m.name)}（${m.size_gb} GB）</div>
+        <div class="sub">下载地址：${links}</div>
+        <div class="sub">应存放目录：<code id="manualDir${i}">${esc(fullDir)}</code>
+          <button type="button" class="btn btn-sm" onclick="copyTextFallback(document.getElementById('manualDir${i}').textContent, this)">复制目录</button></div>
+        <div class="sub">文件名（不能改）：<code>${esc(m.filename)}</code></div>
+      </div>`;
+    }).join('');
 }
 async function downloadMissingCompanions(btn) {
   const ids = (comfyScanCache?.missing_companions || []).map(m => m.id);
