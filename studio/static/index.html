@@ -9778,7 +9778,7 @@ function applyImagePreset(k) {
     (k === 'quality' && vram > 0 && vram < 16 ? '（12GB 显存已自动降到 2mp 防爆）' : ''));
 }
 const _deletedResultPaths = new Set();
-function deleteResultImage(btn, path) {
+function showDeleteChoice(done) {
   let m = document.getElementById('deleteChoiceModal');
   if (!m) {
     m = document.createElement('div');
@@ -9794,8 +9794,15 @@ function deleteResultImage(btn, path) {
     document.body.appendChild(m);
   }
   m.classList.remove('hidden');
-  const done = async (alsoFile) => {
+  const wrap = async (alsoFile) => {
     m.classList.add('hidden');
+    await done(alsoFile);
+  };
+  m.querySelector('#delBothBtn').onclick = () => wrap(true);
+  m.querySelector('#delUiBtn').onclick = () => wrap(false);
+}
+function deleteResultImage(btn, path) {
+  showDeleteChoice(async (alsoFile) => {
     if (alsoFile && path) {
       try { await apiJson('/api/output/delete', { method: 'POST', body: JSON.stringify({ path }) }); }
       catch (e) { toast('文件删除失败：' + e.message); return; }
@@ -9803,9 +9810,7 @@ function deleteResultImage(btn, path) {
     if (path) _deletedResultPaths.add(path);
     btn.closest('div').parentElement.remove();
     toast(alsoFile ? '已删除文件并移除界面显示。' : '已只删除 UI 显示，文件保留在输出目录。');
-  };
-  m.querySelector('#delBothBtn').onclick = () => done(true);
-  m.querySelector('#delUiBtn').onclick = () => done(false);
+  });
 }
 function useAsRefImage(path, url) {
   state.image.refs = [{ path, url, name: '批量结果参考图', sizeMode: 'auto', promptOnly: false }];
@@ -9910,7 +9915,7 @@ function applyQuickDefaults() {
   renderQuickResRow();
 }
 
-const UI_VERSION = 'UI 2026-12-27.25';
+const UI_VERSION = 'UI 2026-12-27.26';
 const MODULE_NAMES = { swap: '视频换人', video: '视频生成', image: '超清生图', upscale: '高清超分', character: '定妆照', reference: '参考库' };
 function currentKind() { return task === 'upscale' ? 'image' : task; }
 function renderCanvasToolbar() {
@@ -12493,7 +12498,7 @@ function renderGallery() {
   };
   const titleEl = document.getElementById('galTitle');
   if (titleEl) titleEl.textContent = `${titles[task] || '最近作品'}（点击回看 / 复用参数）`;
-  const list = (galleryItems || []).filter(g => g.kind === task);
+  const list = (galleryItems || []).filter(g => g.kind === task && !_hiddenGalleryRels.has(g.rel || g.name));
   if (!list.length) {
     row.innerHTML = `<div class="sub" style="grid-column:1/-1;text-align:center;padding:14px;">${empties[task] || '暂无历史作品，生成后会自动展示在这里'}</div>`;
     return;
@@ -12516,16 +12521,19 @@ function renderGallery() {
   }).join('');
 }
 
-async function deleteGallery(kind, name, rel = '') {
+const _hiddenGalleryRels = new Set();
+function deleteGallery(kind, name, rel = '') {
   const disp = rel || name;
-  if (!confirm(I18n.text('确定删除作品 ' + I18n.protect(disp) + '？'))) return;
-  try {
-    await apiJson('/api/gallery/delete', { method: 'POST', body: JSON.stringify({ kind, name, rel: rel || name }) });
-    if (activeStageItem && ((activeStageItem.rel || activeStageItem.name) === disp)) activeStageItem = null;
-    await loadGallery();
-    renderActiveStage();
-    toast('已删除');
-  } catch (err) { toast(err.message); }
+  showDeleteChoice(async (alsoFile) => {
+    try {
+      if (alsoFile) await apiJson('/api/gallery/delete', { method: 'POST', body: JSON.stringify({ kind, name, rel: rel || name }) });
+      _hiddenGalleryRels.add(disp);
+      if (activeStageItem && ((activeStageItem.rel || activeStageItem.name) === disp)) activeStageItem = null;
+      await loadGallery();
+      renderActiveStage();
+      toast(alsoFile ? '已删除文件并移除界面显示。' : '已只删除 UI 显示，文件保留在输出目录。');
+    } catch (err) { toast(err.message); }
+  });
 }
 
 async function extractLastFrameToVideo(kindArg = '', relArg = '') {
