@@ -1436,7 +1436,7 @@
         <img id="characterSheetImg" class="hidden" style="max-width:100%;border-radius:10px;margin-top:8px;" />
         <details style="margin-top:10px;">
           <summary class="sub" style="cursor:pointer;">高级（查看/修改内置模板，默认不用管）</summary>
-          <textarea id="characterTemplateInput" rows="5" style="width:100%;margin-top:6px;">以参考图中的人物为准，生成一张八角度人脸定妆表：同一人物、同一张脸，八个格子分别是正面、左45度、右45度、左侧面、右侧面、微微抬头、微微低头、正面微笑。保持脸型、五官、发型、发色、体型与参考图完全一致，不美颜、不年轻化、不换脸、不改变年龄。纯白背景，均匀柔和的影棚光，头部与肩部入镜，八格整齐排列成两行四列，格与格之间留白边，不要文字、不要水印。</textarea>
+          <textarea id="characterTemplateInput" rows="5" style="width:100%;margin-top:6px;">逐角度生成八格再拼表：正面、左45度、右45度、左侧面、右侧面、微笑正面、严肃正面、全身站姿。头部水平直视镜头，不要俯角自拍角度，不要低头照抄原图角度；统一纯色上衣，白底均匀光，两行四列格线分明；保持脸型五官发型体型不变，不美颜不年轻化不换脸。负面词：same angle, duplicate pose, selfie angle, looking down。</textarea>
         </details>
       </div>
       <div class="card">
@@ -9670,7 +9670,7 @@ function applyQuickDefaults() {
   renderQuickResRow();
 }
 
-const UI_VERSION = 'UI 2026-12-27.10';
+const UI_VERSION = 'UI 2026-12-27.11';
 const MODULE_NAMES = { swap: '视频换人', video: '视频生成', image: '超清生图', upscale: '高清超分', character: '定妆照' };
 function currentKind() { return task === 'upscale' ? 'image' : task; }
 function renderCanvasToolbar() {
@@ -9846,7 +9846,7 @@ async function autoDownloadIds(ids, path) {
 }
 
 /* ===== 定妆照模块（极简新手版）+ 角色库 ===== */
-const CHARACTER_TEMPLATE_DEFAULT = '以参考图中的人物为准，生成一张八角度人脸定妆表：同一人物、同一张脸，八个格子分别是正面、左45度、右45度、左侧面、右侧面、微微抬头、微微低头、正面微笑。保持脸型、五官、发型、发色、体型与参考图完全一致，不美颜、不年轻化、不换脸、不改变年龄。纯白背景，均匀柔和的影棚光，头部与肩部入镜，八格整齐排列成两行四列，格与格之间留白边，不要文字、不要水印。';
+const CHARACTER_TEMPLATE_DEFAULT = '逐角度生成八格再拼表：正面、左45度、右45度、左侧面、右侧面、微笑正面、严肃正面、全身站姿。头部水平直视镜头，不要俯角自拍角度，不要低头照抄原图角度；统一纯色上衣，白底均匀光，两行四列格线分明；保持脸型五官发型体型不变，不美颜不年轻化不换脸。负面词：same angle, duplicate pose, selfie angle, looking down。';
 let characterState = { origPath: '', origUrl: '', sheetPath: '', sheetUrl: '', seed: -1 };
 let characterLibrary = [];
 async function loadCharacterLibrary() {
@@ -9901,6 +9901,29 @@ async function uploadCharacterPhoto(file) {
     status.textContent = '照片已上传，点「生成定妆照」。建议用正面清晰的照片，效果最好。';
   } catch (err) { status.textContent = '上传失败：' + err.message; }
 }
+const CHARACTER_ANGLES = [
+  '正面平视，头部水平直视镜头，面无表情',
+  '头部向左转45度，眼睛看向镜头',
+  '头部向右转45度，眼睛看向镜头',
+  '左侧面，头部完全转向左边，只看到左半边脸轮廓',
+  '右侧面，头部完全转向右边，只看到右半边脸轮廓',
+  '正面平视，头部水平，露出自然微笑',
+  '正面平视，头部水平，严肃认真表情',
+  '全身站姿，正面平视，双手自然垂在身体两侧'
+];
+function characterAnglePrompt(angle, template) {
+  const base = (template || '').trim();
+  const core = `以参考图中的人物为准，只生成一张单人照片：${angle}。保持脸型、五官、发型、发色、体型与参考图完全一致，不美颜、不年轻化、不换脸、不改变年龄。换成统一的纯色圆领上衣，纯白背景，均匀柔和的影棚光，头部水平、平视镜头，绝对不要俯角自拍角度、不要低头、不要照抄参考图的拍摄角度。画面里只有一个人，不要拼图、不要多格、不要文字、不要水印。负面词：same angle, duplicate pose, selfie angle, looking down, tilted head, collage, grid。`;
+  return base && base !== CHARACTER_TEMPLATE_DEFAULT ? base + '\n本格角度：' + angle + '。只生成一张单人照片，不要拼图多格，头部水平平视，不要俯角自拍。' : core;
+}
+async function waitCharacterTaskDone() {
+  for (let i = 0; i < 600; i++) {
+    await new Promise(r => setTimeout(r, 3000));
+    const st = await apiJson('/api/task');
+    if (!st.running) return st;
+  }
+  throw new Error('生成超时');
+}
 async function generateCharacterSheet() {
   const status = document.getElementById('characterStatus');
   if (!characterState.origPath) { status.textContent = '先上传一张人物照片。'; return; }
@@ -9912,40 +9935,39 @@ async function generateCharacterSheet() {
   const seed = Math.floor(Math.random() * 2000000000);
   characterState.seed = seed;
   const saved = { prompt: state.image.prompt, refs: state.image.refs, aspect: state.image.aspect, mp: state.image.mp, submode: state.image.submode };
-  state.image.prompt = template;
-  state.image.refs = [{ path: characterState.origPath, url: characterState.origUrl, name: 'character-orig', sizeMode: 'auto', promptOnly: false }];
-  state.image.aspect = '16:9'; state.image.mp = quickVramGb() >= 20 ? '8mp' : '4mp';
-  state.image.submode = 'standard';
-  state.image.seedLock = seed;
   const prevTask = task;
-  task = 'image';
-  status.textContent = '正在生成八角度定妆表，进度看下方任务条...';
+  const cellPaths = [];
   try {
-    await submitGeneration();
+    for (let i = 0; i < CHARACTER_ANGLES.length; i++) {
+      status.textContent = `正在生成定妆表第 ${i + 1} 格 / 共 8 格（${CHARACTER_ANGLES[i].split('，')[0]}），逐角度生成角度更准，请耐心等...`;
+      state.image.prompt = characterAnglePrompt(CHARACTER_ANGLES[i], template);
+      state.image.refs = [{ path: characterState.origPath, url: characterState.origUrl, name: 'character-orig', sizeMode: 'auto', promptOnly: false }];
+      state.image.aspect = i === 7 ? '9:16' : '1:1';
+      state.image.mp = quickVramGb() >= 20 ? '4mp' : '2mp';
+      state.image.submode = 'standard';
+      state.image.seedLock = seed;
+      task = 'image';
+      await submitGeneration();
+      const st = await waitCharacterTaskDone();
+      const out = st.last_result?.output_path || st.last_result?.path || '';
+      if (!out) throw new Error(st.last_error || `第 ${i + 1} 格生成失败`);
+      cellPaths.push(out);
+    }
+    status.textContent = '8 格已生成，正在拼成两行四列定妆表...';
+    const stitched = await apiJson('/api/characters/stitch', { method: 'POST', body: JSON.stringify({ paths: cellPaths }) });
+    characterState.sheetPath = stitched.path;
+    characterState.sheetUrl = stitched.url;
+    const img = document.getElementById('characterSheetImg');
+    img.src = stitched.url; img.classList.remove('hidden');
+    status.textContent = '定妆表已生成（8 格逐角度）。看看八格角度是否分明、是不是同一个人，不满意重新生成；满意就起名保存。';
+    document.getElementById('characterSaveRow')?.classList.remove('hidden');
+  } catch (err) {
+    status.textContent = '生成失败：' + err.message + (cellPaths.length ? `（已生成 ${cellPaths.length} 格在输出目录）` : '');
   } finally {
     task = prevTask;
     Object.assign(state.image, saved);
     setTask(prevTask);
   }
-  // poll for result
-  const timer = setInterval(async () => {
-    try {
-      const st = await apiJson('/api/task');
-      if (st.running) return;
-      clearInterval(timer);
-      const out = st.last_result?.output_path || st.last_result?.path || '';
-      const url = st.last_result?.output_url || st.last_result?.url || '';
-      if (out || url) {
-        characterState.sheetPath = out; characterState.sheetUrl = url;
-        const img = document.getElementById('characterSheetImg');
-        if (url) { img.src = url; img.classList.remove('hidden'); }
-        status.textContent = '定妆表已生成。看看八格是不是同一个人，不像就重新生成；满意就起名保存。';
-        document.getElementById('characterSaveRow')?.classList.remove('hidden');
-      } else if (st.last_error) {
-        status.textContent = '生成失败：' + st.last_error;
-      }
-    } catch (e) { clearInterval(timer); }
-  }, 3000);
 }
 async function saveCharacter() {
   const name = document.getElementById('characterNameInput')?.value.trim();

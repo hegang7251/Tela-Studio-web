@@ -12153,6 +12153,38 @@ def api_update_choice(req: UpdateChoiceReq) -> dict[str, Any]:
     return {"ok": True, "choice": req.choice}
 
 
+class StitchReq(BaseModel):
+    paths: list[str]
+
+
+@app.post("/api/characters/stitch")
+def api_characters_stitch(req: StitchReq) -> dict[str, Any]:
+    """拼 8 张单角度图为两行四列定妆表。"""
+    from PIL import Image
+    imgs = []
+    for path in req.paths[:8]:
+        if not Path(path).is_file():
+            raise HTTPException(status_code=400, detail=f"单格图片不存在：{path}")
+        imgs.append(Image.open(path).convert("RGB"))
+    if not imgs:
+        raise HTTPException(status_code=400, detail="没有可拼的单格图片")
+    cell_w = max(im.width for im in imgs)
+    cell_h = max(im.height for im in imgs)
+    cols, rows, gap = 4, 2, 12
+    sheet = Image.new("RGB", (cols * cell_w + (cols + 1) * gap, rows * cell_h + (rows + 1) * gap), (255, 255, 255))
+    for i, im in enumerate(imgs):
+        im = im.resize((cell_w, cell_h))
+        x = gap + (i % cols) * (cell_w + gap)
+        y = gap + (i // cols) * (cell_h + gap)
+        sheet.paste(im, (x, y))
+    out_dir = ROOT_DIR / "outputs" / "characters"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    import time as _time
+    out = out_dir / f"character-sheet-{int(_time.time())}.png"
+    sheet.save(out)
+    return {"ok": True, "path": str(out), "url": f"/outputs/characters/{out.name}"}
+
+
 @app.get("/api/download/unfinished")
 def api_download_unfinished() -> dict[str, Any]:
     cfg = load_config()
