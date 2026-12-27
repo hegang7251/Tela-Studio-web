@@ -12244,10 +12244,20 @@ def _load_refs() -> list[dict[str, Any]]:
     if f.is_file():
         try:
             items = json.loads(f.read_text(encoding="utf-8"))
+            seed_by_id = {sd["id"]: sd for sd in _REF_SEED}
+            changed = False
+            for it in items:
+                sd = seed_by_id.get(it.get("id"))
+                if sd and (it.get("url") != sd["url"] or it.get("name") != sd["name"]):
+                    # 旧索引残留指向 Gitee 直链/不存在文件：自动迁移到本地生成接口
+                    it.update({"url": sd["url"], "name": sd["name"], "tags": sd["tags"], "prompt": sd["prompt"]})
+                    changed = True
             have = {it.get("id") for it in items}
             missing = [sd for sd in _REF_SEED if sd["id"] not in have]
             if missing:
                 items = missing + items
+                changed = True
+            if changed:
                 f.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
             return items
         except Exception:

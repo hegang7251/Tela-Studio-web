@@ -9765,7 +9765,7 @@ function applyQuickDefaults() {
   renderQuickResRow();
 }
 
-const UI_VERSION = 'UI 2026-12-27.16';
+const UI_VERSION = 'UI 2026-12-27.17';
 const MODULE_NAMES = { swap: '视频换人', video: '视频生成', image: '超清生图', upscale: '高清超分', character: '定妆照', reference: '参考库' };
 function currentKind() { return task === 'upscale' ? 'image' : task; }
 function renderCanvasToolbar() {
@@ -10187,7 +10187,7 @@ function renderRefLibrary() {
     const items = refLibrary.filter(x => x.category === cat);
     box.innerHTML = items.length ? items.map(x => `
       <div onclick="selectRef('${cat}','${x.id}')" style="cursor:pointer;border:2px solid ${refSelection[cat]?.id === x.id ? 'var(--blue)' : 'var(--line)'};border-radius:10px;padding:8px;">
-        ${x.url ? `<img src="${esc(x.url)}" style="width:100%;height:110px;object-fit:cover;border-radius:7px;" />` : '<div style="height:110px;display:flex;align-items:center;justify-content:center;background:var(--soft);border-radius:7px;" class="sub">文字参考</div>'}
+        ${x.url ? `<img src="${esc(x.url)}" onerror="this.onerror=null;this.src='/api/reference-seed/${esc(x.id.replace('seed-',''))}.png'" style="width:100%;height:110px;object-fit:cover;border-radius:7px;" />` : '<div style="height:110px;display:flex;align-items:center;justify-content:center;background:var(--soft);border-radius:7px;" class="sub">文字参考</div>'}
         <div style="font-weight:600;margin-top:5px;">${esc(x.name)}</div>
         <div class="sub">${esc((x.tags || []).join(' · '))}</div>
         <button type="button" class="btn btn-sm" onclick="event.stopPropagation();deleteRef('${x.id}')">删除</button>
