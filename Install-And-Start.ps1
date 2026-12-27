@@ -14,6 +14,21 @@ $env:PYTHONIOENCODING = "utf-8"
 $RootDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $LauncherConfigFile = Join-Path $RootDir "tela_launcher_config.json"
 $ResetPaths = $args -contains "/reset" -or $args -contains "-reset"
+$NoUpdate = $args -contains "/noupdate" -or $args -contains "-noupdate"
+if ($ResetPaths) {
+    Write-Host ""
+    Write-Host "==================================================" -ForegroundColor Red
+    Write-Host "  警告：即将重置模型路径！" -ForegroundColor Red
+    Write-Host "  当前保存的模型目录配置会被清除，下次启动需重新选择。" -ForegroundColor Yellow
+    Write-Host "  模型文件本身不会被删除。" -ForegroundColor Yellow
+    Write-Host "==================================================" -ForegroundColor Red
+    $confirm = Read-Host "确认重置请输入 RESET（直接回车取消，不改任何配置）"
+    if ($confirm -ne "RESET") {
+        Write-Host "已取消重置，未修改任何配置。" -ForegroundColor Green
+        exit 0
+    }
+    Write-Host "已确认，继续重置..." -ForegroundColor Yellow
+}
 # Keep a launcher log so update/startup output survives the window closing.
 try { Start-Transcript -Path (Join-Path $RootDir "launcher.log") -Append | Out-Null } catch {}
 # Engine version is resolved at runtime from the upstream latest release;
@@ -941,35 +956,38 @@ Write-Host "  Tela Studio 一键安装并启动（不启动 ComfyUI，只读取�
 Write-Host "============================================================" -ForegroundColor Cyan
 
 function New-DesktopShortcut {
-    # BAT 本体不能换图标：为每个 .bat 生成带光鸟图标的快捷方式（桌面+目录）
+    # 桌面「Tela Studio」文件夹：各快捷方式对应各自 bat 真实功能
     try {
         $icon = Join-Path $RootDir "tela-icon.ico"
         if (-not (Test-Path $icon)) {
-            try {
-                Invoke-WebRequest -Uri "https://gitee.com/mstzle/Tela-Studio-web/raw/master/tela-icon.ico" -OutFile $icon -UseBasicParsing -TimeoutSec 20
-            } catch {}
+            try { Invoke-WebRequest -Uri "https://gitee.com/mstzle/Tela-Studio-web/raw/master/tela-icon.ico" -OutFile $icon -UseBasicParsing -TimeoutSec 20 } catch {}
         }
         $desktop = [Environment]::GetFolderPath("Desktop")
-        $shell = New-Object -ComObject WScript.Shell
-        $bats = Get-ChildItem -Path $RootDir -Filter "*.bat"
-        foreach ($bat in $bats) {
-            $name = [IO.Path]::GetFileNameWithoutExtension($bat.Name)
+        $folder = Join-Path $desktop "Tela Studio"
+        New-Item -ItemType Directory -Force -Path $folder | Out-Null
+        foreach ($bat in (Get-ChildItem -Path $RootDir -Filter "*.bat")) {
             foreach ($dir in @($desktop, $RootDir)) {
-                $lnk = $shell.CreateShortcut((Join-Path $dir "$name.lnk"))
-                $lnk.TargetPath = $bat.FullName
-                $lnk.WorkingDirectory = $RootDir
-                if (Test-Path $icon) { $lnk.IconLocation = "$icon,0" }
-                $lnk.Description = "Tela Studio - $name"
-                $lnk.Save()
+                $extra = Join-Path $dir ([IO.Path]::GetFileNameWithoutExtension($bat.Name) + ".lnk")
+                if (Test-Path $extra) { Remove-Item $extra -Force -ErrorAction SilentlyContinue }
             }
         }
-        Write-Host "已为 $($bats.Count) 个批处理生成光鸟图标快捷方式（桌面+程序目录）。"
+        $shell = New-Object -ComObject WScript.Shell
+        foreach ($bat in (Get-ChildItem -Path $RootDir -Filter "*.bat")) {
+            $name = [IO.Path]::GetFileNameWithoutExtension($bat.Name)
+            $lnk = $shell.CreateShortcut((Join-Path $folder "$name.lnk"))
+            $lnk.TargetPath = $bat.FullName
+            $lnk.WorkingDirectory = $RootDir
+            if (Test-Path $icon) { $lnk.IconLocation = "$icon,0" }
+            $lnk.Description = "Tela Studio - $name"
+            $lnk.Save()
+        }
+        Write-Host "桌面文件夹「Tela Studio」快捷方式已更新。"
     } catch {
         Write-Host "快捷方式生成失败，不影响启动：$($_.Exception.Message)"
     }
 }
 New-DesktopShortcut
-$script:UpdateChoice = Ask-UpdateChoice
+if ($NoUpdate) { $script:UpdateChoice = 4; Write-Host "直接启动（不更新）" } else { $script:UpdateChoice = Ask-UpdateChoice }
 Backup-Config
 if ($script:UpdateChoice -in @(1, 2)) {
     Update-FromGitHub
