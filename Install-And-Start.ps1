@@ -490,7 +490,92 @@ function Get-EngineFromGiteeSplit([string]$ZipPath) {
     return $true
 }
 
+
+function Backup-Config {
+    # Snapshot config before any update; Restore-ConfigIfLost runs after.
+    $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
+    $dest = Join-Path $RootDir ("backup\" + $stamp)
+    try {
+        New-Item -ItemType Directory -Force -Path $dest | Out-Null
+        foreach ($name in @("studio_config.json", "tela_launcher_config.json")) {
+            $src = Join-Path $RootDir $name
+            if (Test-Path -LiteralPath $src -PathType Leaf) {
+                Copy-Item -LiteralPath $src -Destination (Join-Path $dest $name) -Force
+            }
+        }
+        $charIndex = Join-Path $RootDir "characters\characters.json"
+        if (Test-Path -LiteralPath $charIndex -PathType Leaf) {
+            New-Item -ItemType Directory -Force -Path (Join-Path $dest "characters") | Out-Null
+            Copy-Item -LiteralPath $charIndex -Destination (Join-Path $dest "characters\characters.json") -Force
+        }
+        $script:ConfigBackupDir = $dest
+        Write-Host "配置已备份到 backup\$stamp（更新不碰 bin/配置/输出/角色库/模型目录）。" -ForegroundColor DarkGray
+    } catch {
+        Write-Host "配置备份失败：$($_.Exception.Message)，继续启动。" -ForegroundColor Yellow
+    }
+}
+
+function Restore-ConfigIfLost {
+    if (-not $script:ConfigBackupDir) { return }
+    foreach ($rel in @("studio_config.json", "tela_launcher_config.json", "characters\characters.json")) {
+        $live = Join-Path $RootDir $rel
+        $bak = Join-Path $script:ConfigBackupDir $rel
+        $lost = $false
+        if (-not (Test-Path -LiteralPath $live -PathType Leaf)) { $lost = $true }
+        elseif ($rel -like "*.json") {
+            try { Get-Content -LiteralPath $live -Raw -Encoding UTF8 | ConvertFrom-Json | Out-Null }
+            catch { $lost = $true }
+        }
+        if ($lost -and (Test-Path -LiteralPath $bak -PathType Leaf)) {
+            $parent = Split-Path -Parent $live
+            New-Item -ItemType Directory -Force -Path $parent | Out-Null
+            Copy-Item -LiteralPath $bak -Destination $live -Force
+            Write-Host "检测到 $rel 更新后丢失/损坏，已从备份自动恢复。" -ForegroundColor Yellow
+        }
+    }
+}
+
+function Ask-UpdateChoice {
+    # Four-way choice; 30s timeout / non-interactive = 2 (UI only, recommended).
+    Write-Host ""
+    Write-Host "==================================================" -ForegroundColor Cyan
+    Write-Host "  更新方式（30 秒不选默认 2 只更新 UI）：" -ForegroundColor Cyan
+    Write-Host "  1 全部更新（UI + 引擎）" -ForegroundColor Cyan
+    Write-Host "  2 只更新 UI（默认推荐，引擎保持现有）" -ForegroundColor Cyan
+    $tested = $TestedEngineVersion
+    Write-Host "  3 只更新引擎（UI 不动；已实测版 $tested，高于此为未经实测）" -ForegroundColor Cyan
+    Write-Host "  4 都不更新，直接启动" -ForegroundColor Cyan
+    Write-Host "==================================================" -ForegroundColor Cyan
+    try {
+        while ([Console]::KeyAvailable) { [void][Console]::ReadKey($true) }
+        Start-Sleep -Milliseconds 500
+        while ([Console]::KeyAvailable) { [void][Console]::ReadKey($true) }
+        $deadline = (Get-Date).AddSeconds(30)
+        while ((Get-Date) -lt $deadline) {
+            if ([Console]::KeyAvailable) {
+                $key = [Console]::ReadKey($true).KeyChar
+                if ($key -match "^[1-4]$") {
+                    Write-Host "已选择：$key"
+                    return [int][string]$key
+                }
+            }
+            Start-Sleep -Milliseconds 200
+        }
+        Write-Host "30 秒无选择，默认只更新 UI。"
+    } catch {
+        Write-Host "非交互环境，默认只更新 UI。"
+    }
+    return 2
+}
+
 function Confirm-EngineUpdate([string]$Current, [string]$Latest) {
+    if ($script:UpdateChoice -in @(1, 3)) {
+        if ([version]($Latest.TrimStart("v")) -gt [version]($TestedEngineVersion.TrimStart("v"))) {
+            Write-Host "引擎 $Latest 高于已实测版 $TestedEngineVersion，未经实测，按你的选择更新。" -ForegroundColor Yellow
+        }
+        return $true
+    }
+    if ($script:UpdateChoice -in @(2, 4)) { return $false }
     # Existing engine: user decides. Flush any buffered keystrokes first
     # (double-click / earlier prompts), ignore every key except Y/N,
     # 30s timeout or non-interactive = keep current engine.
@@ -851,14 +936,22 @@ Write-Host "============================================================" -Foreg
 Write-Host "  Tela Studio 一键安装并启动（不启动 ComfyUI，只读取它的模型）" -ForegroundColor Cyan
 Write-Host "============================================================" -ForegroundColor Cyan
 
-Update-FromGitHub
+$script:UpdateChoice = Ask-UpdateChoice
+Backup-Config
+if ($script:UpdateChoice -in @(1, 2)) {
+    Update-FromGitHub
+} else {
+    Write-Host "按选择跳过 UI 更新。"
+}
 Resolve-OldInstance
 $EngineVersion = Resolve-LatestEngineVersion
 
 if (-not (Install-Engine)) {
+    Restore-ConfigIfLost
     Write-Host "tela 引擎准备失败，已停止。" -ForegroundColor Red
     Pause-Exit 1
 }
+Restore-ConfigIfLost
 Write-Host "tela 引擎：bin\tela.exe 已就绪" -ForegroundColor Green
 
 $ModelsDir = ""

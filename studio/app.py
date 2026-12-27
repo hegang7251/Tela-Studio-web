@@ -12139,6 +12139,20 @@ def api_characters_delete(cid: str) -> dict[str, Any]:
     return {"ok": True}
 
 
+class UpdateChoiceReq(BaseModel):
+    choice: int
+
+
+@app.post("/api/update-choice")
+def api_update_choice(req: UpdateChoiceReq) -> dict[str, Any]:
+    if req.choice not in (1, 2, 3, 4):
+        raise HTTPException(status_code=400, detail="choice 必须是 1-4")
+    cfg = load_config()
+    cfg["update_choice"] = req.choice
+    save_config(cfg)
+    return {"ok": True, "choice": req.choice}
+
+
 @app.get("/api/download/unfinished")
 def api_download_unfinished() -> dict[str, Any]:
     cfg = load_config()
