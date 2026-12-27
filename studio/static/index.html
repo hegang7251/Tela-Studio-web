@@ -1418,8 +1418,16 @@
       <div class="card">
         <div class="step-hd"><div class="step-t"><span class="step-n">1</span>上传人物照片</div></div>
         <div class="sub" style="margin-bottom:8px;">只用本人/已授权照片或原创虚拟人物。正面清晰的照片效果最好。全程不用写提示词。</div>
-        <input type="file" id="characterPhotoInput" accept="image/*" onchange="onCharacterPhotoPicked(this)" />
-        <img id="characterOrigImg" class="hidden" style="max-width:220px;border-radius:10px;margin-top:8px;" />
+        <div id="characterDropZone" style="border:2px dashed var(--blue,#2563eb);border-radius:14px;padding:34px 16px;text-align:center;cursor:pointer;background:var(--soft);"
+             onclick="document.getElementById('characterPhotoInput').click()"
+             ondragover="event.preventDefault();this.style.background='var(--blue-soft,#dbeafe)'"
+             ondragleave="this.style.background='var(--soft)'"
+             ondrop="event.preventDefault();this.style.background='var(--soft)';onCharacterPhotoDropped(event)">
+          <div style="font-size:17px;font-weight:700;">点击选择人物照片，或把照片拖到这里</div>
+          <div class="sub" style="margin-top:6px;">支持 JPG / PNG / WebP 等常见图片格式，正面清晰效果最好</div>
+          <img id="characterOrigImg" class="hidden" style="max-width:260px;border-radius:10px;margin-top:12px;" />
+        </div>
+        <input type="file" id="characterPhotoInput" accept="image/*,.jpg,.jpeg,.png,.webp,.bmp" class="hidden" onchange="onCharacterPhotoPicked(this)" />
       </div>
       <div class="card">
         <div class="step-hd"><div class="step-t"><span class="step-n">2</span>生成定妆照</div></div>
@@ -9662,7 +9670,7 @@ function applyQuickDefaults() {
   renderQuickResRow();
 }
 
-const UI_VERSION = 'UI 2026-12-27.9';
+const UI_VERSION = 'UI 2026-12-27.10';
 const MODULE_NAMES = { swap: '视频换人', video: '视频生成', image: '超清生图', upscale: '高清超分', character: '定妆照' };
 function currentKind() { return task === 'upscale' ? 'image' : task; }
 function renderCanvasToolbar() {
@@ -9683,7 +9691,15 @@ function renderCanvasToolbar() {
   if (aiSel) aiSel.dataset.kind = kind;
   const bar = document.getElementById('canvasToolbar');
   if (bar) bar.classList.toggle('hidden', task === 'upscale' || task === 'character');
-  if (task === 'character') loadCharacterLibrary();
+  if (task === 'character') {
+    // 定妆照面板只在新手视图：专业视图下也要能看到上传区
+    document.getElementById('beginnerView')?.classList.remove('hidden');
+    document.getElementById('proView')?.classList.add('hidden');
+    loadCharacterLibrary();
+  } else if (typeof mode !== 'undefined' && mode === 'pro') {
+    document.getElementById('beginnerView')?.classList.add('hidden');
+    document.getElementById('proView')?.classList.remove('hidden');
+  }
 }
 function onCanvasModeChange(val) {
   const kind = currentKind();
@@ -9861,9 +9877,16 @@ function renderCharacterSelects() {
     if (characterLibrary.some(c => c.id === cur)) sel.value = cur;
   });
 }
+function onCharacterPhotoDropped(event) {
+  const file = event.dataTransfer?.files?.[0];
+  if (file) uploadCharacterPhoto(file);
+}
 async function onCharacterPhotoPicked(input) {
   const file = input.files?.[0];
   if (!file) return;
+  uploadCharacterPhoto(file);
+}
+async function uploadCharacterPhoto(file) {
   const fd = new FormData();
   fd.append('file', file);
   const status = document.getElementById('characterStatus');
