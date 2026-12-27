@@ -9798,6 +9798,7 @@ class DownloadBundleReq(BaseModel):
 
 class DownloadReq(BaseModel):
     model_ids: list[str]
+    path: str = ""  # optional Tela models dir override (saved to config)
 
 
 class QuantizeReq(BaseModel):
@@ -12060,9 +12061,13 @@ def _worker_download_models(model_ids: list[str], models_dir: Path, gpu_cc: int 
 @app.post("/api/download-models")
 def api_download_models(req: DownloadReq) -> dict[str, Any]:
     cfg = load_config()
+    if req.path.strip():
+        cfg["models_dir"] = req.path.strip().strip('"')
+        save_config(cfg)
     if not cfg.get("models_dir"):
-        raise HTTPException(status_code=400, detail="请先完成模型存放目录设置")
+        raise HTTPException(status_code=400, detail="尚未设置 Tela 模型目录：请先在模型管家顶部填写/选择模型存放目录，再点补齐下载")
     mdir = Path(cfg["models_dir"])
+    mdir.mkdir(parents=True, exist_ok=True)
     doc = run_tela_doctor(str(mdir))
     TASKS.start_task(
         "download",
@@ -12072,7 +12077,7 @@ def api_download_models(req: DownloadReq) -> dict[str, Any]:
         mdir,
         doc.get("gpu_cc", 0),
     )
-    return {"ok": True}
+    return {"ok": True, "models_dir": str(mdir), "queued_models": len(req.model_ids)}
 
 
 @app.post("/api/download-bundle")

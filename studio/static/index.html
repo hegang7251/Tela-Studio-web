@@ -9391,14 +9391,38 @@ async function unregisterComfyDir(btn) {
 }
 async function downloadMissingCompanions(btn) {
   const ids = (comfyScanCache?.missing_companions || []).map(m => m.id);
-  if (!ids.length) return;
+  const box = document.getElementById('mgrComfyScanResult');
+  if (!ids.length) { if (box) box.insertAdjacentHTML('beforeend', '<div style="color:#B45309;">没有缺失配套，无需下载。</div>'); return; }
+  const targetDir = (document.getElementById('mgrDirInput')?.value.trim()) || appStatus?.config?.models_dir || '';
+  if (!targetDir) {
+    const msg = '尚未设置 Tela 模型目录：请先在模型管家顶部「模型存放目录」填写或浏览选择目录（补齐配套默认下到这个 Tela 目录，不是 ComfyUI 目录），再点自动下载。';
+    if (box) box.insertAdjacentHTML('beforeend', `<div style="color:#B45309;font-weight:600;">${msg}</div>`);
+    toast(msg);
+    document.getElementById('mgrDirInput')?.focus();
+    return;
+  }
   btn.disabled = true;
+  const orig = btn.textContent;
+  btn.textContent = '正在启动下载...';
   try {
-    await apiJson('/api/download-models', { method: 'POST', body: JSON.stringify({ model_ids: ids }) });
-    toast('已开始自动下载缺失配套，进度在模型管家/任务区查看（魔搭优先，失败切 HF-Mirror/官方）');
+    const res = await apiJson('/api/download-models', {
+      method: 'POST',
+      body: JSON.stringify({ model_ids: ids, path: targetDir })
+    });
+    const msg = `已开始补齐 ${res.queued_models} 项配套，下载到 Tela 模型目录：${res.models_dir}（按类别进 text_encoders/vae 子目录；登记引用模式也不下进 ComfyUI 目录，避免改动原目录）。进度看下方任务条/日志，源顺序魔搭→HF-Mirror→HuggingFace。`;
+    if (box) box.insertAdjacentHTML('beforeend', `<div style="color:var(--blue);font-weight:600;">${esc(msg)}</div>`);
+    toast(msg);
+    const modal = document.getElementById('modelsModal');
+    if (modal?.classList.contains('open')) {
+      modal.querySelector('.modal-f')?.before(document.getElementById('taskBanner'));
+    }
+    startTaskWatch();
     await loadStatus();
-  } catch (err) { toast(err.message); }
-  finally { btn.disabled = false; }
+  } catch (err) {
+    if (box) box.insertAdjacentHTML('beforeend', `<div style="color:#B45309;font-weight:600;">启动下载失败：${esc(err.message)}</div>`);
+    toast('启动下载失败：' + err.message);
+  }
+  finally { btn.disabled = false; btn.textContent = orig; }
 }
 
 /* ---- 生成按钮上方：分辨率/时长快捷排 ---- */
