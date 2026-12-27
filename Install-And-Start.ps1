@@ -941,7 +941,7 @@ Write-Host "  Tela Studio 一键安装并启动（不启动 ComfyUI，只读取�
 Write-Host "============================================================" -ForegroundColor Cyan
 
 function New-DesktopShortcut {
-    # BAT 本身不能换图标：生成桌面快捷方式并应用光鸟图标
+    # BAT 本体不能换图标：为每个 .bat 生成带光鸟图标的快捷方式（桌面+目录）
     try {
         $icon = Join-Path $RootDir "tela-icon.ico"
         if (-not (Test-Path $icon)) {
@@ -949,21 +949,23 @@ function New-DesktopShortcut {
                 Invoke-WebRequest -Uri "https://gitee.com/mstzle/Tela-Studio-web/raw/master/tela-icon.ico" -OutFile $icon -UseBasicParsing -TimeoutSec 20
             } catch {}
         }
-        $bat = Get-ChildItem -Path $RootDir -Filter "*.bat" | Where-Object { $_.Name -like "*安装*" -or $_.Name -like "*启动*" } | Select-Object -First 1
-        if (-not $bat) { $bat = Get-ChildItem -Path $RootDir -Filter "*.bat" | Select-Object -First 1 }
-        if (-not $bat) { return }
         $desktop = [Environment]::GetFolderPath("Desktop")
-        $lnkPath = Join-Path $desktop "Tela Studio.lnk"
         $shell = New-Object -ComObject WScript.Shell
-        $lnk = $shell.CreateShortcut($lnkPath)
-        $lnk.TargetPath = $bat.FullName
-        $lnk.WorkingDirectory = $RootDir
-        if (Test-Path $icon) { $lnk.IconLocation = "$icon,0" }
-        $lnk.Description = "Tela Studio 一键安装并启动"
-        $lnk.Save()
-        Write-Host "桌面快捷方式已生成：Tela Studio（光鸟图标）"
+        $bats = Get-ChildItem -Path $RootDir -Filter "*.bat"
+        foreach ($bat in $bats) {
+            $name = [IO.Path]::GetFileNameWithoutExtension($bat.Name)
+            foreach ($dir in @($desktop, $RootDir)) {
+                $lnk = $shell.CreateShortcut((Join-Path $dir "$name.lnk"))
+                $lnk.TargetPath = $bat.FullName
+                $lnk.WorkingDirectory = $RootDir
+                if (Test-Path $icon) { $lnk.IconLocation = "$icon,0" }
+                $lnk.Description = "Tela Studio - $name"
+                $lnk.Save()
+            }
+        }
+        Write-Host "已为 $($bats.Count) 个批处理生成光鸟图标快捷方式（桌面+程序目录）。"
     } catch {
-        Write-Host "桌面快捷方式生成失败，不影响启动：$($_.Exception.Message)"
+        Write-Host "快捷方式生成失败，不影响启动：$($_.Exception.Message)"
     }
 }
 New-DesktopShortcut

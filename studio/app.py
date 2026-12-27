@@ -12316,45 +12316,104 @@ def api_ref_delete(rid: str) -> dict[str, Any]:
 def api_ref_seed_image(name: str):
     """Seed cards are generated locally (binary files never arrive via git pull
     from GitHub), so thumbnails always display offline."""
-    from fastapi.responses import Response as _Resp
-    import hashlib as _hl
-    import io as _io
     seed = next((x for x in _REF_SEED if x["url"].endswith("/" + name)), None)
     if seed is None:
         raise HTTPException(status_code=404, detail="参考卡不存在")
     try:
-        from PIL import Image as _Img, ImageDraw as _Draw
+        from PIL import Image as _Img, ImageDraw as _Draw, ImageFilter as _Flt
+        import math as _m
         cat = {"pose": 0, "outfit": 1, "hair": 2}[seed["category"]]
-        base = [(37, 99, 235), (219, 39, 119), (5, 150, 105)][cat]
-        img = _Img.new("RGB", (360, 480), (248, 250, 252))
+        palettes = [((219, 234, 254), (147, 197, 253)), ((252, 231, 243), (249, 168, 212)), ((209, 250, 229), (110, 231, 183))]
+        top, bot = palettes[cat]
+        W, H = 420, 560
+        img = _Img.new("RGB", (W, H), top)
         d = _Draw.Draw(img)
-        d.rectangle([0, 0, 360, 54], fill=base)
-        cx, skin, dark = 180, (241, 194, 145), (30, 41, 59)
-        h = int(_hl.md5(name.encode()).hexdigest()[:4], 16)
-        d.ellipse([cx - 34, 84, cx + 34, 152], fill=skin, outline=dark, width=3)
+        for y in range(H):
+            r = int(top[0] + (bot[0] - top[0]) * y / H)
+            g = int(top[1] + (bot[1] - top[1]) * y / H)
+            b = int(top[2] + (bot[2] - top[2]) * y / H)
+            d.line([(0, y), (W, y)], fill=(r, g, b))
+        d.ellipse([70, 60, 350, 500], fill=(255, 255, 255))
+        img = img.filter(_Flt.GaussianBlur(0.6))
+        d = _Draw.Draw(img)
+        cx = W // 2
+        skin, shade, dark = (244, 199, 160), (222, 168, 128), (51, 65, 85)
+        h = int(__import__("hashlib").md5(name.encode()).hexdigest()[:6], 16)
+        variant = h % 12
+
+        def limb(x1, y1, x2, y2, wdt, color=skin):
+            d.line([(x1, y1), (x2, y2)], fill=color, width=wdt)
+            d.ellipse([x1 - wdt // 2, y1 - wdt // 2, x1 + wdt // 2, y1 + wdt // 2], fill=color)
+            d.ellipse([x2 - wdt // 2, y2 - wdt // 2, x2 + wdt // 2, y2 + wdt // 2], fill=color)
+
+        def head(cy=118, hair_style=0):
+            if hair_style == 0:  # long straight
+                d.rounded_rectangle([cx - 52, cy - 46, cx + 52, cy + 150], 46, fill=dark)
+            elif hair_style == 1:  # bob
+                d.rounded_rectangle([cx - 50, cy - 46, cx + 50, cy + 62], 44, fill=dark)
+            elif hair_style == 2:  # ponytail
+                limb(cx + 34, cy - 34, cx + 78, cy + 130, 30, dark)
+            elif hair_style == 3:  # bun
+                d.ellipse([cx - 20, cy - 78, cx + 20, cy - 38], fill=dark)
+            elif hair_style == 4:  # waves
+                for k in range(5):
+                    d.ellipse([cx - 62, cy - 20 + k * 34, cx - 22, cy + 26 + k * 34], fill=dark)
+                    d.ellipse([cx + 22, cy - 20 + k * 34, cx + 62, cy + 26 + k * 34], fill=dark)
+            d.ellipse([cx - 38, cy - 42, cx + 38, cy + 48], fill=skin)
+            d.pieslice([cx - 42, cy - 52, cx + 42, cy + 22], 180, 360, fill=dark)
+            d.ellipse([cx - 16, cy + 2, cx - 8, cy + 12], fill=dark)
+            d.ellipse([cx + 8, cy + 2, cx + 16, cy + 12], fill=dark)
+            d.arc([cx - 12, cy + 14, cx + 12, cy + 34], 15, 165, fill=(190, 90, 90), width=3)
+            d.ellipse([cx - 30, cy + 16, cx - 14, cy + 28], fill=(251, 180, 170))
+            d.ellipse([cx + 14, cy + 16, cx + 30, cy + 28], fill=(251, 180, 170))
+
+        def dress(color, length=430, flare=92):
+            d.polygon([(cx - 34, 176), (cx + 34, 176), (cx + flare, length), (cx - flare, length)], fill=color)
+            d.rounded_rectangle([cx - 40, 168, cx + 40, 238], 18, fill=color)
+            d.line([(cx - 34, 250), (cx + 34, 250)], fill=(255, 255, 255), width=6)
+
+        def outfit_body(i):
+            cols = [(30, 41, 59), (127, 29, 29), (59, 130, 246), (17, 24, 39), (22, 163, 74), (30, 64, 175),
+                    (190, 24, 93), (100, 116, 139), (248, 250, 252), (219, 39, 119), (120, 53, 15), (234, 179, 8)]
+            c = cols[i % len(cols)]
+            limb(cx - 38, 196, cx - 86, 320, 26, c)
+            limb(cx + 38, 196, cx + 86, 320, 26, c)
+            if i % 3 == 0:
+                dress(c, 452, 96)
+            elif i % 3 == 1:
+                d.rounded_rectangle([cx - 46, 168, cx + 46, 310], 16, fill=c)
+                limb(cx - 22, 310, cx - 26, 470, 34, (51, 65, 85))
+                limb(cx + 22, 310, cx + 26, 470, 34, (51, 65, 85))
+            else:
+                d.rounded_rectangle([cx - 52, 168, cx + 52, 292], 16, fill=c)
+                d.polygon([(cx - 52, 292), (cx + 52, 292), (cx + 78, 410), (cx - 78, 410)], fill=(71, 85, 105))
+                limb(cx - 24, 410, cx - 26, 478, 24)
+                limb(cx + 24, 410, cx + 26, 478, 24)
+            d.line([(cx, 176), (cx, 280)], fill=(255, 255, 255), width=4)
+
         if cat == 2:
-            d.pieslice([cx - 42, 72, cx + 42, 170], 180, 360, fill=dark)
-            if h % 3 == 0:
-                d.rectangle([cx - 42, 118, cx - 30, 260], fill=dark)
-                d.rectangle([cx + 30, 118, cx + 42, 260], fill=dark)
-            d.rectangle([cx - 52, 170, cx + 52, 340], fill=base)
+            head(150, variant % 5)
+            dress((16, 185, 129), 470, 84)
+            limb(cx - 38, 210, cx - 82, 330, 24)
+            limb(cx + 38, 210, cx + 82, 330, 24)
         elif cat == 1:
-            cols = [(30, 41, 59), (127, 29, 29), (37, 99, 235), (22, 163, 74), (190, 24, 93), (234, 179, 8)]
-            d.polygon([(cx - 50, 160), (cx + 50, 160), (cx + 76, 400), (cx - 76, 400)], fill=cols[h % len(cols)], outline=dark)
+            head(118, variant % 5)
+            outfit_body(variant)
         else:
-            import math as _m
-            ang = (h % 12) / 6 - 1
-            d.rectangle([cx - 40, 165, cx + 40, 300], fill=base)
-            d.line([cx, 190, cx + 90 * _m.sin(ang + 1), 190 + 80 * _m.cos(ang + 1)], fill=dark, width=11)
-            d.line([cx, 190, cx - 90 * _m.sin(ang - 1), 190 + 80 * _m.cos(ang - 1)], fill=dark, width=11)
-            d.line([cx, 300, cx + 70 * _m.sin(ang), 430], fill=dark, width=12)
-            d.line([cx, 300, cx - 70 * _m.sin(ang + .5), 430], fill=dark, width=12)
+            head(118, variant % 5)
+            ang = (variant - 6) / 6
+            dress((59, 130, 246), 400, 78)
+            limb(cx - 36, 196, cx - 36 - 76 * _m.sin(ang + 1.1), 196 + 104 * _m.cos(ang + 1.1), 24)
+            limb(cx + 36, 196, cx + 36 + 76 * _m.sin(ang - 1.1), 196 + 104 * _m.cos(ang - 1.1), 24)
+            limb(cx - 22, 398, cx - 22 - 44 * _m.sin(ang), 492, 26)
+            limb(cx + 22, 398, cx + 22 + 44 * _m.sin(ang + .6), 492, 26)
+        import io as _io
         buf = _io.BytesIO()
         img.save(buf, "PNG")
+        from fastapi.responses import Response as _Resp
         return _Resp(content=buf.getvalue(), media_type="image/png")
     except ImportError:
         raise HTTPException(status_code=500, detail="Pillow 未安装")
-
 
 class OutputDeleteReq(BaseModel):
     path: str
