@@ -12058,6 +12058,35 @@ def _worker_download_models(model_ids: list[str], models_dir: Path, gpu_cc: int 
     return {"ok": True, "completed": completed}
 
 
+@app.get("/api/download/unfinished")
+def api_download_unfinished() -> dict[str, Any]:
+    cfg = load_config()
+    mdir = Path(cfg.get("models_dir") or "")
+    tmp = mdir / "_studio_dl_tmp"
+    items = []
+    if str(mdir) and tmp.is_dir():
+        by_name = {}
+        for item in MODEL_CATALOG:
+            for key in ("filename", "ms_path", "hf_path"):
+                if item.get(key):
+                    by_name[Path(item[key]).name.lower()] = item
+        seen = set()
+        for f in tmp.rglob("*"):
+            if not f.is_file() or f.stat().st_size == 0:
+                continue
+            item = by_name.get(f.name.lower())
+            if item and item["id"] not in seen:
+                # skip if final file already complete in library
+                final = mdir / item["category"] / item["filename"]
+                if final.is_file() and final.stat().st_size >= f.stat().st_size:
+                    continue
+                seen.add(item["id"])
+                items.append({"id": item["id"], "name": item["name"],
+                              "partial_gb": round(f.stat().st_size / 1e9, 2),
+                              "size_gb": item.get("size_gb")})
+    return {"ok": True, "models_dir": str(mdir), "unfinished": items}
+
+
 @app.post("/api/download-models")
 def api_download_models(req: DownloadReq) -> dict[str, Any]:
     cfg = load_config()

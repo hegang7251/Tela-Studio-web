@@ -1245,7 +1245,7 @@
   </nav>
 
   <div class="top-r">
-    <div class="mode-pill">
+    <div class="mode-pill hidden">
       <button class="mode-btn active" id="btn-beg" onclick="setMode('beginner', true)">新手模式</button>
       <button class="mode-btn" id="btn-pro" onclick="setMode('pro', true)">专业模式</button>
     </div>
@@ -1254,6 +1254,7 @@
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
       <span>参考手册</span>
     </button>
+    <span class="sub mono" id="uiVersionBadge" title="界面版本，判定是否更新到最新版"></span>
     <button class="btn" onclick="openModal('modelsModal')">模型管家</button>
     <button class="btn" onclick="openModal('settingsModal')">设置</button>
     <button type="button" class="btn btn-icon" id="btnThemeToggle" title="切换暗色 / 浅色模式" aria-label="切换暗色 / 浅色模式" onclick="toggleTheme()">
@@ -3535,6 +3536,17 @@
 <!-- ================= SHARED RIGHT STAGE TEMPLATE ================= -->
 <template id="tplStage">
   <div class="stage-card">
+    <div id="canvasToolbar" style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-bottom:11px;border:1px solid var(--line);border-radius:11px;padding:9px 12px;background:var(--soft);">
+      <strong id="canvasModuleName" style="font-size:14px;">当前模块</strong>
+      <span style="flex:1;"></span>
+      <input type="text" id="canvasPlainInput" placeholder="大白话：一句话说想要什么" style="flex:1;min-width:160px;background:var(--surface);" />
+      <select id="canvasPromptModeSel" style="background:var(--surface);padding:5px 8px;font-size:12px;" onchange="onCanvasModeChange(this.value)" title="提示词输入方式（每模块独立记住）">
+        <option value="expert">专家模式</option>
+        <option value="beginner">新手模式</option>
+      </select>
+      <select id="canvasAiModelSel" class="ai-model-sel" style="max-width:200px;background:var(--surface);padding:5px 8px;font-size:12px;" onchange="onAiModelSelChange(this.value)" title="AI 写词要用的模型（设置→大模型 API 已保存）"></select>
+      <button type="button" class="btn btn-sm btn-blue" onclick="aiWriteFromCanvas(this)">AI 写词</button>
+    </div>
     <!-- Stage-top model bar: filtered per current project, synced with left panel -->
     <div id="stageModelBar" style="border:1px solid var(--line);border-radius:11px;padding:10px 12px;background:var(--soft);margin-bottom:11px;">
       <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;">
@@ -3778,6 +3790,7 @@
 
       <!-- Models Directory Setup (ComfyUI Safe Reuse OR New Folder) -->
       <div style="border:1px solid var(--line);border-radius:11px;padding:12px 14px;background:var(--soft);display:flex;flex-direction:column;gap:8px;">
+        <div id="mgrUnfinishedBanner" class="hidden" style="border:1px solid #F59E0B;border-radius:9px;padding:9px 11px;background:#FFFBEB;color:#92400E;display:flex;gap:8px;flex-wrap:wrap;align-items:center;"></div>
         <div class="lbl" style="margin:0;">
           <span>模型存放目录 (TELA_MODELS)</span><span class="sub">与「设置」里的模型目录是同一个目录，改一处另一处同步</span>
           <span class="sub">只读扫描 ComfyUI 子目录内 MiniMax-H3 文件，不复制、不建硬链接、不改原目录结构</span>
@@ -6050,7 +6063,7 @@ function setTask(t) {
   mountStage();
   if (mode === 'pro') { renderProRail(); resetSteps(t); }
   syncBatchUiFromState();
-  renderAllPromptAnchors(); loadAiModelSelects(); renderQuickResRow();
+  renderAllPromptAnchors(); renderCanvasToolbar(); loadAiModelSelects(); renderQuickResRow();
   updateBeginnerSyncBanner();
   schedulePreview(true);
   syncLayoutStickyOffsets();
@@ -9216,26 +9229,15 @@ function renderPromptAnchor(anchor) {
   const mk = moduleKeyOf(kind);
   const defs = MODULE_BOX_DEFS[mk];
   const beginner = promptModeOf(kind) === 'beginner';
-  let bar = document.getElementById(anchor.ta + 'Bar');
-  if (!bar) {
-    bar = document.createElement('div');
-    bar.id = anchor.ta + 'Bar';
-    bar.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px;';
-    bar.innerHTML =
-      `<button type="button" class="btn btn-sm" id="${anchor.ta}ModeBtn" onclick="toggleModulePromptMode('${kind}')"></button>` +
-      `<input type="text" id="${anchor.ta}Plain" placeholder="大白话：一句话说想要什么" style="flex:1;min-width:150px;" />` +
-      `<select id="${anchor.ta}AiSel" class="ai-model-sel" data-kind="${kind}" style="max-width:210px;background:var(--surface);padding:5px 8px;font-size:12px;" onchange="onAiModelSelChange(this.value)" title="AI 写词要用的模型（设置→大模型 API 已保存）"></select>` +
-      `<button type="button" class="btn btn-sm btn-blue" onclick="aiWriteForModule('${anchor.ta}','${kind}',this)">AI 写词</button>`;
-    ta.parentNode.insertBefore(bar, ta);
-    const boxes = document.createElement('div');
+  let boxes = document.getElementById(anchor.ta + 'Boxes');
+  if (!boxes) {
+    boxes = document.createElement('div');
     boxes.id = anchor.ta + 'Boxes';
     boxes.className = 'stack hidden';
     boxes.style.gap = '7px';
     ta.parentNode.insertBefore(boxes, ta.nextSibling);
   }
-  document.getElementById(anchor.ta + 'ModeBtn').textContent = beginner ? '切换专家模式' : '切换新手模式';
   ta.classList.toggle('hidden', beginner);
-  const boxes = document.getElementById(anchor.ta + 'Boxes');
   boxes.classList.toggle('hidden', !beginner);
   if (beginner && boxes.dataset.module !== mk) {
     boxes.dataset.module = mk;
@@ -9325,6 +9327,7 @@ async function scanComfyModels(btn) {
   try {
     const res = await apiJson('/api/comfy/scan', { method: 'POST', body: JSON.stringify({ dir }) });
     comfyScanCache = res;
+    const diag = `<div class="sub">诊断：${UI_VERSION} · 扫描 ${new Date().toLocaleTimeString()} · 主模型 ${(res.main_models||[]).length} · 缺失配套 ${(res.missing_companions||[]).length}</div>`;
     const mains = res.main_models || [];
     const comps = res.companions || [];
     const missing = res.missing_companions || [];
@@ -9348,7 +9351,7 @@ async function scanComfyModels(btn) {
       <button type="button" class="btn btn-sm" onclick="importComfyModels('copy', this)">拉取复制（复制到 Tela 模型目录）</button>
       ${res.registered ? '<button type="button" class="btn btn-sm" onclick="unregisterComfyDir(this)">移除登记</button>' : ''}
       <span class="sub" id="mgrComfyImportStatus"></span></div>`;
-    box.innerHTML = html;
+    box.innerHTML = diag + html;
   } catch (err) {
     box.innerHTML = `<span style="color:#B45309;">扫描失败：${esc(err.message)}。若此前已登记引用此目录，源文件可能已失效，可改用拉取复制或移除登记。</span>
       <div style="display:flex;gap:6px;margin-top:4px;"><button type="button" class="btn btn-sm" onclick="unregisterComfyDir(this)">移除登记</button></div>`;
@@ -9556,6 +9559,62 @@ function applyQuickDefaults() {
     syncVidField('seconds', 5);
   }
   renderQuickResRow();
+}
+
+const UI_VERSION = 'UI 2026-12-27.4';
+const MODULE_NAMES = { swap: '视频换人', video: '视频生成', image: '超清生图', upscale: '高清超分' };
+function currentKind() { return task === 'upscale' ? 'image' : task; }
+function renderCanvasToolbar() {
+  const badge = document.getElementById('uiVersionBadge');
+  if (badge) badge.textContent = UI_VERSION;
+  const nameEl = document.getElementById('canvasModuleName');
+  if (!nameEl) return;
+  const kind = currentKind();
+  const subNames = { t2v: '文生视频', i2v: '图生视频', swap: '视频换人', edit: '视频编辑', image: '超清生图' };
+  nameEl.textContent = task === 'upscale' ? '高清超分' : (subNames[moduleKeyOf(kind)] || MODULE_NAMES[task]);
+  const sel = document.getElementById('canvasPromptModeSel');
+  if (sel) sel.value = promptModeOf(kind);
+  const aiSel = document.getElementById('canvasAiModelSel');
+  if (aiSel) aiSel.dataset.kind = kind;
+  const bar = document.getElementById('canvasToolbar');
+  if (bar) bar.classList.toggle('hidden', task === 'upscale');
+}
+function onCanvasModeChange(val) {
+  const kind = currentKind();
+  if (promptModeOf(kind) !== val) toggleModulePromptMode(kind);
+  renderCanvasToolbar();
+}
+async function aiWriteFromCanvas(btn) {
+  const kind = currentKind();
+  const plain = document.getElementById('canvasPlainInput')?.value.trim();
+  if (plain) setModulePrompt(kind, plain);
+  if (kind === 'video') await aiVideoPrompt(btn);
+  else if (kind === 'image') await aiImagePrompt(btn);
+  else await aiPolishSwap(btn);
+}
+let unfinishedIgnored = false;
+async function checkUnfinishedDownloads() {
+  const banner = document.getElementById('mgrUnfinishedBanner');
+  if (!banner || unfinishedIgnored) return;
+  try {
+    const res = await apiJson('/api/download/unfinished');
+    const items = res.unfinished || [];
+    if (!items.length) { banner.classList.add('hidden'); return; }
+    banner.classList.remove('hidden');
+    banner.innerHTML = `<span style="flex:1;">有 ${items.length} 个模型未下载完成：${items.map(i => `${esc(i.name)}（已下约 ${i.partial_gb}/${i.size_gb} GB）`).join('、')}。继续下载将断点续传（同源续，换源部分需重下）。</span>
+      <button type="button" class="btn btn-sm btn-blue" onclick="resumeUnfinishedDownloads(this, '${items.map(i => i.id).join(',')}')">继续下载</button>
+      <button type="button" class="btn btn-sm" onclick="unfinishedIgnored=true;document.getElementById('mgrUnfinishedBanner').classList.add('hidden');">忽略</button>`;
+  } catch (e) { /* 检测失败不打扰 */ }
+}
+async function resumeUnfinishedDownloads(btn, idsCsv) {
+  btn.disabled = true; btn.textContent = '正在启动续传...';
+  try {
+    const res = await apiJson('/api/download-models', { method: 'POST', body: JSON.stringify({ model_ids: idsCsv.split(',') }) });
+    toast(`已继续下载 ${res.queued_models} 项到 ${res.models_dir}，进度看任务条/日志`);
+    const modal = document.getElementById('modelsModal');
+    if (modal?.classList.contains('open')) modal.querySelector('.modal-f')?.before(document.getElementById('taskBanner'));
+    startTaskWatch();
+  } catch (err) { toast('续传启动失败：' + err.message); btn.disabled = false; btn.textContent = '继续下载'; }
 }
 
 async function aiVideoPrompt(btn, opts = {}) {
@@ -12715,6 +12774,7 @@ function onSettingsGpuChange(rawVal) {
 
 /* ================= MODEL MANAGER (BLOCK-STREAMING + REAL OOM) ================= */
 function renderModelManager() {
+  if (typeof checkUnfinishedDownloads === 'function') checkUnfinishedDownloads();
   const doc = appStatus?.env?.doctor || {};
   const env = appStatus?.env || {};
   const m = appStatus?.models || {};
@@ -14055,7 +14115,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   bindDropZones();
   setShotsMode('frames', { silent: true });
   await Promise.all([loadStatus(), loadRecipes(), loadPromptBank(), loadGallery()]);
-  renderAllPromptAnchors(); loadAiModelSelects(); applyQuickDefaults();
+  renderAllPromptAnchors(); renderCanvasToolbar(); loadAiModelSelects(); applyQuickDefaults(); checkUnfinishedDownloads();
   syncLayoutStickyOffsets();
   startHwWatch();
   if (appStatus?.config?.auto_check_update !== false) {
