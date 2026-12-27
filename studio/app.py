@@ -12194,15 +12194,42 @@ def api_characters_stitch(req: StitchReq) -> dict[str, Any]:
 # ---- Reference library (姿势/服装/发型) ----
 _REF_CATEGORIES = ("pose", "outfit", "hair")
 _REF_SEED = [
-    {"id": "seed-pose-stand", "category": "pose", "name": "站姿·正面", "tags": ["站姿", "正面"], "prompt": "全身站姿，正面平视，双手自然垂放", "path": "", "url": ""},
-    {"id": "seed-pose-sit", "category": "pose", "name": "坐姿·椅子", "tags": ["坐姿"], "prompt": "坐在椅子上，双腿自然并拢，手放膝上", "path": "", "url": ""},
-    {"id": "seed-pose-walk", "category": "pose", "name": "走路·动态", "tags": ["动态"], "prompt": "自然行走动态，一脚迈出，衣摆微动", "path": "", "url": ""},
-    {"id": "seed-outfit-office", "category": "outfit", "name": "办公室职业装", "tags": ["办公室", "职业装"], "prompt": "白色衬衫配黑色西装裤，干练职业装", "path": "", "url": ""},
-    {"id": "seed-outfit-dress", "category": "outfit", "name": "晚礼服", "tags": ["礼服"], "prompt": "深色修身晚礼服，优雅垂感", "path": "", "url": ""},
-    {"id": "seed-outfit-casual", "category": "outfit", "name": "日常休闲", "tags": ["日常"], "prompt": "纯色圆领上衣配牛仔裤，日常休闲装", "path": "", "url": ""},
-    {"id": "seed-hair-long", "category": "hair", "name": "蓬松披肩直发", "tags": ["长发", "直发"], "prompt": "蓬松披肩直发，不要卷发", "path": "", "url": ""},
-    {"id": "seed-hair-buzz", "category": "hair", "name": "浓黑寸头", "tags": ["短发"], "prompt": "又黑又浓的寸头，鬓角短到耳朵上沿", "path": "", "url": ""},
-    {"id": "seed-hair-ponytail", "category": "hair", "name": "高马尾", "tags": ["马尾"], "prompt": "高马尾，干净利落", "path": "", "url": ""},
+    {"id": "seed-pose-stand", "category": "pose", "name": "站姿·正面", "tags": ["站姿", "自生成参考卡"], "prompt": "全身站姿，正面平视，双手自然垂放", "path": "", "url": "https://gitee.com/mstzle/Tela-Studio-web/raw/master/studio/static/reference-seed/pose-stand.png"},
+    {"id": "seed-pose-sit", "category": "pose", "name": "坐姿·椅子", "tags": ["坐姿", "自生成参考卡"], "prompt": "坐在椅子上，双腿自然并拢", "path": "", "url": "https://gitee.com/mstzle/Tela-Studio-web/raw/master/studio/static/reference-seed/pose-sit.png"},
+    {"id": "seed-pose-walk", "category": "pose", "name": "走路·动态", "tags": ["走路", "自生成参考卡"], "prompt": "自然行走动态，一脚迈出", "path": "", "url": "https://gitee.com/mstzle/Tela-Studio-web/raw/master/studio/static/reference-seed/pose-walk.png"},
+    {"id": "seed-pose-wave", "category": "pose", "name": "挥手打招呼", "tags": ["挥手打招呼", "自生成参考卡"], "prompt": "抬手挥手打招呼，笑容自然", "path": "", "url": "https://gitee.com/mstzle/Tela-Studio-web/raw/master/studio/static/reference-seed/pose-wave.png"},
+    {"id": "seed-pose-cross", "category": "pose", "name": "抱臂站立", "tags": ["抱臂站立", "自生成参考卡"], "prompt": "双臂抱胸站立，自信姿态", "path": "", "url": "https://gitee.com/mstzle/Tela-Studio-web/raw/master/studio/static/reference-seed/pose-cross.png"},
+    {"id": "seed-pose-lean", "category": "pose", "name": "靠墙站立", "tags": ["靠墙站立", "自生成参考卡"], "prompt": "侧身靠墙，一腿微弯", "path": "", "url": "https://gitee.com/mstzle/Tela-Studio-web/raw/master/studio/static/reference-seed/pose-lean.png"},
+    {"id": "seed-pose-dance", "category": "pose", "name": "跳舞扭动", "tags": ["跳舞扭动", "自生成参考卡"], "prompt": "身体随节奏扭动，手势点缀", "path": "", "url": "https://gitee.com/mstzle/Tela-Studio-web/raw/master/studio/static/reference-seed/pose-dance.png"},
+    {"id": "seed-pose-run", "category": "pose", "name": "奔跑动态", "tags": ["奔跑动态", "自生成参考卡"], "prompt": "向前奔跑，衣摆飘动", "path": "", "url": "https://gitee.com/mstzle/Tela-Studio-web/raw/master/studio/static/reference-seed/pose-run.png"},
+    {"id": "seed-pose-kneel", "category": "pose", "name": "单膝跪地", "tags": ["单膝跪地", "自生成参考卡"], "prompt": "单膝跪地，抬头看镜头", "path": "", "url": "https://gitee.com/mstzle/Tela-Studio-web/raw/master/studio/static/reference-seed/pose-kneel.png"},
+    {"id": "seed-pose-stretch", "category": "pose", "name": "伸懒腰", "tags": ["伸懒腰", "自生成参考卡"], "prompt": "双手上举伸懒腰", "path": "", "url": "https://gitee.com/mstzle/Tela-Studio-web/raw/master/studio/static/reference-seed/pose-stretch.png"},
+    {"id": "seed-pose-phone", "category": "pose", "name": "低头看手机", "tags": ["低头看手机", "自生成参考卡"], "prompt": "低头看手机，日常感", "path": "", "url": "https://gitee.com/mstzle/Tela-Studio-web/raw/master/studio/static/reference-seed/pose-phone.png"},
+    {"id": "seed-pose-coffee", "category": "pose", "name": "端咖啡", "tags": ["端咖啡", "自生成参考卡"], "prompt": "手端咖啡杯，微笑看镜头", "path": "", "url": "https://gitee.com/mstzle/Tela-Studio-web/raw/master/studio/static/reference-seed/pose-coffee.png"},
+    {"id": "seed-outfit-office", "category": "outfit", "name": "办公室职业装", "tags": ["办公室职业装", "自生成参考卡"], "prompt": "白色衬衫配黑色西装裤", "path": "", "url": "https://gitee.com/mstzle/Tela-Studio-web/raw/master/studio/static/reference-seed/outfit-office.png"},
+    {"id": "seed-outfit-dress", "category": "outfit", "name": "晚礼服", "tags": ["晚礼服", "自生成参考卡"], "prompt": "深色修身晚礼服", "path": "", "url": "https://gitee.com/mstzle/Tela-Studio-web/raw/master/studio/static/reference-seed/outfit-dress.png"},
+    {"id": "seed-outfit-casual", "category": "outfit", "name": "日常休闲装", "tags": ["日常休闲装", "自生成参考卡"], "prompt": "纯色上衣配牛仔裤", "path": "", "url": "https://gitee.com/mstzle/Tela-Studio-web/raw/master/studio/static/reference-seed/outfit-casual.png"},
+    {"id": "seed-outfit-suit", "category": "outfit", "name": "西装套装", "tags": ["西装套装", "自生成参考卡"], "prompt": "修身西装套装", "path": "", "url": "https://gitee.com/mstzle/Tela-Studio-web/raw/master/studio/static/reference-seed/outfit-suit.png"},
+    {"id": "seed-outfit-sport", "category": "outfit", "name": "运动装", "tags": ["运动装", "自生成参考卡"], "prompt": "运动上衣配运动裤", "path": "", "url": "https://gitee.com/mstzle/Tela-Studio-web/raw/master/studio/static/reference-seed/outfit-sport.png"},
+    {"id": "seed-outfit-denim", "category": "outfit", "name": "牛仔装", "tags": ["牛仔装", "自生成参考卡"], "prompt": "牛仔外套配牛仔裤", "path": "", "url": "https://gitee.com/mstzle/Tela-Studio-web/raw/master/studio/static/reference-seed/outfit-denim.png"},
+    {"id": "seed-outfit-qipao", "category": "outfit", "name": "旗袍", "tags": ["旗袍", "自生成参考卡"], "prompt": "改良旗袍，东方韵味", "path": "", "url": "https://gitee.com/mstzle/Tela-Studio-web/raw/master/studio/static/reference-seed/outfit-qipao.png"},
+    {"id": "seed-outfit-hoodie", "category": "outfit", "name": "连帽卫衣", "tags": ["连帽卫衣", "自生成参考卡"], "prompt": "宽松连帽卫衣", "path": "", "url": "https://gitee.com/mstzle/Tela-Studio-web/raw/master/studio/static/reference-seed/outfit-hoodie.png"},
+    {"id": "seed-outfit-shirt", "category": "outfit", "name": "衬衫", "tags": ["衬衫", "自生成参考卡"], "prompt": "干净衬衫，袖口挽起", "path": "", "url": "https://gitee.com/mstzle/Tela-Studio-web/raw/master/studio/static/reference-seed/outfit-shirt.png"},
+    {"id": "seed-outfit-skirt", "category": "outfit", "name": "半身裙搭配", "tags": ["半身裙搭配", "自生成参考卡"], "prompt": "上衣配半身裙", "path": "", "url": "https://gitee.com/mstzle/Tela-Studio-web/raw/master/studio/static/reference-seed/outfit-skirt.png"},
+    {"id": "seed-outfit-coat", "category": "outfit", "name": "长款大衣", "tags": ["长款大衣", "自生成参考卡"], "prompt": "长款大衣，气场十足", "path": "", "url": "https://gitee.com/mstzle/Tela-Studio-web/raw/master/studio/static/reference-seed/outfit-coat.png"},
+    {"id": "seed-outfit-tshirt", "category": "outfit", "name": "纯色T恤", "tags": ["纯色T恤", "自生成参考卡"], "prompt": "纯色圆领T恤", "path": "", "url": "https://gitee.com/mstzle/Tela-Studio-web/raw/master/studio/static/reference-seed/outfit-tshirt.png"},
+    {"id": "seed-hair-long", "category": "hair", "name": "蓬松披肩直发", "tags": ["蓬松披肩直发", "自生成参考卡"], "prompt": "蓬松披肩直发，不要卷发", "path": "", "url": "https://gitee.com/mstzle/Tela-Studio-web/raw/master/studio/static/reference-seed/hair-long.png"},
+    {"id": "seed-hair-buzz", "category": "hair", "name": "浓黑寸头", "tags": ["浓黑寸头", "自生成参考卡"], "prompt": "又黑又浓的寸头，鬓角到耳上", "path": "", "url": "https://gitee.com/mstzle/Tela-Studio-web/raw/master/studio/static/reference-seed/hair-buzz.png"},
+    {"id": "seed-hair-ponytail", "category": "hair", "name": "高马尾", "tags": ["高马尾", "自生成参考卡"], "prompt": "高马尾，干净利落", "path": "", "url": "https://gitee.com/mstzle/Tela-Studio-web/raw/master/studio/static/reference-seed/hair-ponytail.png"},
+    {"id": "seed-hair-bob", "category": "hair", "name": "波波头", "tags": ["波波头", "自生成参考卡"], "prompt": "齐肩波波头", "path": "", "url": "https://gitee.com/mstzle/Tela-Studio-web/raw/master/studio/static/reference-seed/hair-bob.png"},
+    {"id": "seed-hair-curly", "category": "hair", "name": "大波浪卷发", "tags": ["大波浪卷发", "自生成参考卡"], "prompt": "大波浪卷发", "path": "", "url": "https://gitee.com/mstzle/Tela-Studio-web/raw/master/studio/static/reference-seed/hair-curly.png"},
+    {"id": "seed-hair-bun", "category": "hair", "name": "丸子头", "tags": ["丸子头", "自生成参考卡"], "prompt": "高丸子头", "path": "", "url": "https://gitee.com/mstzle/Tela-Studio-web/raw/master/studio/static/reference-seed/hair-bun.png"},
+    {"id": "seed-hair-short", "category": "hair", "name": "短碎发", "tags": ["短碎发", "自生成参考卡"], "prompt": "清爽短碎发", "path": "", "url": "https://gitee.com/mstzle/Tela-Studio-web/raw/master/studio/static/reference-seed/hair-short.png"},
+    {"id": "seed-hair-side", "category": "hair", "name": "侧分发型", "tags": ["侧分发型", "自生成参考卡"], "prompt": "侧分，刘海斜分", "path": "", "url": "https://gitee.com/mstzle/Tela-Studio-web/raw/master/studio/static/reference-seed/hair-side.png"},
+    {"id": "seed-hair-braid", "category": "hair", "name": "麻花辫", "tags": ["麻花辫", "自生成参考卡"], "prompt": "单侧麻花辫", "path": "", "url": "https://gitee.com/mstzle/Tela-Studio-web/raw/master/studio/static/reference-seed/hair-braid.png"},
+    {"id": "seed-hair-bangs", "category": "hair", "name": "齐刘海长发", "tags": ["齐刘海长发", "自生成参考卡"], "prompt": "齐刘海配长直发", "path": "", "url": "https://gitee.com/mstzle/Tela-Studio-web/raw/master/studio/static/reference-seed/hair-bangs.png"},
+    {"id": "seed-hair-wavy", "category": "hair", "name": "微卷长发", "tags": ["微卷长发", "自生成参考卡"], "prompt": "微卷长发，自然蓬松", "path": "", "url": "https://gitee.com/mstzle/Tela-Studio-web/raw/master/studio/static/reference-seed/hair-wavy.png"},
+    {"id": "seed-hair-slick", "category": "hair", "name": "背头油头", "tags": ["背头油头", "自生成参考卡"], "prompt": "背头，利落有型", "path": "", "url": "https://gitee.com/mstzle/Tela-Studio-web/raw/master/studio/static/reference-seed/hair-slick.png"},
 ]
 
 
@@ -12216,7 +12243,13 @@ def _load_refs() -> list[dict[str, Any]]:
     f = _ref_file()
     if f.is_file():
         try:
-            return json.loads(f.read_text(encoding="utf-8"))
+            items = json.loads(f.read_text(encoding="utf-8"))
+            have = {it.get("id") for it in items}
+            missing = [sd for sd in _REF_SEED if sd["id"] not in have]
+            if missing:
+                items = missing + items
+                f.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
+            return items
         except Exception:
             pass
     _ref_file().write_text(json.dumps(_REF_SEED, ensure_ascii=False, indent=2), encoding="utf-8")
