@@ -12058,6 +12058,87 @@ def _worker_download_models(model_ids: list[str], models_dir: Path, gpu_cc: int 
     return {"ok": True, "completed": completed}
 
 
+# ---- Character library (定妆照) ----
+def _characters_file() -> Path:
+    d = ROOT_DIR / "characters"
+    d.mkdir(parents=True, exist_ok=True)
+    return d / "characters.json"
+
+
+def _load_characters() -> list[dict[str, Any]]:
+    f = _characters_file()
+    if f.is_file():
+        try:
+            return json.loads(f.read_text(encoding="utf-8"))
+        except Exception:
+            return []
+    return []
+
+
+def _save_characters(items: list[dict[str, Any]]) -> None:
+    _characters_file().write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+class CharacterReq(BaseModel):
+    name: str
+    sheet_path: str = ""
+    sheet_url: str = ""
+    orig_path: str = ""
+    orig_url: str = ""
+    seed: int = -1
+
+
+@app.get("/api/characters")
+def api_characters_list() -> dict[str, Any]:
+    return {"ok": True, "characters": _load_characters()}
+
+
+@app.post("/api/characters")
+def api_characters_create(req: CharacterReq) -> dict[str, Any]:
+    import shutil as _sh
+    import uuid as _uuid
+    name = req.name.strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="请给角色起个名字")
+    cid = _uuid.uuid4().hex[:12]
+    dest = ROOT_DIR / "characters" / cid
+    dest.mkdir(parents=True, exist_ok=True)
+    saved = {}
+    for key, src in (("sheet", req.sheet_path), ("orig", req.orig_path)):
+        saved[key + "_path"] = src
+        saved[key + "_url"] = getattr(req, key + "_url")
+        if src and Path(src).is_file():
+            target = dest / (key + Path(src).suffix.lower())
+            try:
+                _sh.copyfile(src, target)
+                saved[key + "_path"] = str(target)
+            except OSError:
+                pass
+    item = {"id": cid, "name": name, "seed": req.seed, **saved}
+    items = _load_characters()
+    items.append(item)
+    _save_characters(items)
+    return {"ok": True, "character": item}
+
+
+@app.patch("/api/characters/{cid}")
+def api_characters_rename(cid: str, req: CharacterReq) -> dict[str, Any]:
+    items = _load_characters()
+    for it in items:
+        if it["id"] == cid:
+            it["name"] = req.name.strip() or it["name"]
+            _save_characters(items)
+            return {"ok": True, "character": it}
+    raise HTTPException(status_code=404, detail="角色不存在")
+
+
+@app.delete("/api/characters/{cid}")
+def api_characters_delete(cid: str) -> dict[str, Any]:
+    items = [it for it in _load_characters() if it["id"] != cid]
+    _save_characters(items)
+    return {"ok": True}
+
+
 @app.get("/api/download/unfinished")
 def api_download_unfinished() -> dict[str, Any]:
     cfg = load_config()

@@ -1241,6 +1241,7 @@
     <button class="task-tab active" id="tab-swap" data-i18n-key="tab.swap" title="视频换人" onclick="setTask('swap')">视频换人</button>
     <button class="task-tab" id="tab-video" data-i18n-key="tab.video" title="视频生成" onclick="setTask('video')">视频生成</button>
     <button class="task-tab" id="tab-image" data-i18n-key="tab.image" title="超清生图" onclick="setTask('image')">超清生图</button>
+    <button class="task-tab" id="tab-character" title="定妆照" onclick="setTask('character')">定妆照</button>
     <button class="task-tab" id="tab-upscale" data-i18n-key="tab.upscale" title="高清超分" onclick="setTask('upscale')">高清超分</button>
   </nav>
 
@@ -1333,6 +1334,36 @@
         <div class="sub" id="bMatchSub">Tela 50 层按块流式 · 小显存也能跑原版模型</div>
       </div>
       <button class="btn btn-sm btn-blue" onclick="openModal('modelsModal')">选 / 下模型</button>
+    </div>
+
+    <!-- ===== BEGINNER: CHARACTER 定妆照 ===== -->
+    <div id="b-character" class="stack hidden">
+      <div class="card">
+        <div class="step-hd"><div class="step-t"><span class="step-n">1</span>上传人物照片</div></div>
+        <div class="sub" style="margin-bottom:8px;">只用本人/已授权照片或原创虚拟人物。正面清晰的照片效果最好。全程不用写提示词。</div>
+        <input type="file" id="characterPhotoInput" accept="image/*" onchange="onCharacterPhotoPicked(this)" />
+        <img id="characterOrigImg" class="hidden" style="max-width:220px;border-radius:10px;margin-top:8px;" />
+      </div>
+      <div class="card">
+        <div class="step-hd"><div class="step-t"><span class="step-n">2</span>生成定妆照</div></div>
+        <button type="button" class="btn btn-blue" style="padding:10px 22px;font-size:15px;" onclick="generateCharacterSheet()">生成定妆照（八角度白底）</button>
+        <div id="characterStatus" style="margin-top:8px;font-weight:600;"></div>
+        <img id="characterSheetImg" class="hidden" style="max-width:100%;border-radius:10px;margin-top:8px;" />
+        <details style="margin-top:10px;">
+          <summary class="sub" style="cursor:pointer;">高级（查看/修改内置模板，默认不用管）</summary>
+          <textarea id="characterTemplateInput" rows="5" style="width:100%;margin-top:6px;">以参考图中的人物为准，生成一张八角度人脸定妆表：同一人物、同一张脸，八个格子分别是正面、左45度、右45度、左侧面、右侧面、微微抬头、微微低头、正面微笑。保持脸型、五官、发型、发色、体型与参考图完全一致，不美颜、不年轻化、不换脸、不改变年龄。纯白背景，均匀柔和的影棚光，头部与肩部入镜，八格整齐排列成两行四列，格与格之间留白边，不要文字、不要水印。</textarea>
+        </details>
+      </div>
+      <div class="card">
+        <div class="step-hd"><div class="step-t"><span class="step-n">3</span>起名保存为角色</div></div>
+        <div id="characterSaveRow" class="hidden" style="display:flex;gap:7px;">
+          <input type="text" id="characterNameInput" placeholder="角色名字，如：小明" style="flex:1;" />
+          <button type="button" class="btn btn-blue" onclick="saveCharacter()">保存角色</button>
+        </div>
+        <div class="lbl" style="margin-top:10px;">角色库</div>
+        <div id="characterLibraryList" style="display:flex;flex-direction:column;gap:7px;"></div>
+        <div class="sub" style="margin-top:6px;">保存后去文生视频/图生视频/视频换人/生图，在画布上方工具条「选角色」自动带入定妆图并锁定种子。</div>
+      </div>
     </div>
 
     <!-- ===== BEGINNER: SWAP ===== -->
@@ -3540,6 +3571,7 @@
       <strong id="canvasModuleName" style="font-size:14px;">当前模块</strong>
       <span style="flex:1;"></span>
       <input type="text" id="canvasPlainInput" placeholder="大白话：一句话说想要什么" style="flex:1;min-width:160px;background:var(--surface);" />
+      <select id="canvasCharacterSel" class="character-sel" style="max-width:190px;background:var(--surface);padding:5px 8px;font-size:12px;" onchange="applyCharacterToModule(this)" title="选已保存角色，自动带定妆图+种子锁定"></select>
       <select id="canvasPromptModeSel" style="background:var(--surface);padding:5px 8px;font-size:12px;" onchange="onCanvasModeChange(this.value)" title="提示词输入方式（每模块独立记住）">
         <option value="expert">专家模式</option>
         <option value="beginner">新手模式</option>
@@ -6052,12 +6084,12 @@ function getSwapCtaLabel() {
 function setTask(t) {
   pauseAllStageVideos();
   task = t;
-  ['swap', 'video', 'image', 'upscale'].forEach(k => {
+  ['swap', 'video', 'image', 'upscale', 'character'].forEach(k => {
     document.getElementById('tab-' + k)?.classList.toggle('active', k === t);
     document.getElementById('b-' + k)?.classList.toggle('hidden', k !== t);
     document.getElementById('p-' + k)?.classList.toggle('hidden', k !== t);
   });
-  const ctas = { swap: getSwapCtaLabel(), video: '开始生成有声视频', image: '生成超清大图', upscale: '开始原生高清超分' };
+  const ctas = { swap: getSwapCtaLabel(), video: '开始生成有声视频', image: '生成超清大图', upscale: '开始原生高清超分', character: '生成定妆照' };
   document.getElementById('bCta').textContent = ctas[t] || '开始生成';
   document.getElementById('pCta').textContent = ctas[t] || '开始生成';
   mountStage();
@@ -9478,7 +9510,7 @@ function renderQuickResRow() {
       row.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px;';
       cta.parentNode.parentNode.insertBefore(row, cta.parentNode);
     }
-    if (task === 'upscale') { row.classList.add('hidden'); continue; }
+    if (task === 'upscale' || task === 'character') { row.classList.add('hidden'); continue; }
     row.classList.remove('hidden');
     const kind = task;
     const presets = kind === 'video' ? QUICK_VIDEO_RES : kind === 'image' ? QUICK_IMAGE_RES : null;
@@ -9542,8 +9574,8 @@ function applyQuickDefaults() {
   renderQuickResRow();
 }
 
-const UI_VERSION = 'UI 2026-12-27.5';
-const MODULE_NAMES = { swap: '视频换人', video: '视频生成', image: '超清生图', upscale: '高清超分' };
+const UI_VERSION = 'UI 2026-12-27.6';
+const MODULE_NAMES = { swap: '视频换人', video: '视频生成', image: '超清生图', upscale: '高清超分', character: '定妆照' };
 function currentKind() { return task === 'upscale' ? 'image' : task; }
 function renderCanvasToolbar() {
   const badge = document.getElementById('uiVersionBadge');
@@ -9558,7 +9590,8 @@ function renderCanvasToolbar() {
   const aiSel = document.getElementById('canvasAiModelSel');
   if (aiSel) aiSel.dataset.kind = kind;
   const bar = document.getElementById('canvasToolbar');
-  if (bar) bar.classList.toggle('hidden', task === 'upscale');
+  if (bar) bar.classList.toggle('hidden', task === 'upscale' || task === 'character');
+  if (task === 'character') loadCharacterLibrary();
 }
 function onCanvasModeChange(val) {
   const kind = currentKind();
@@ -9702,6 +9735,151 @@ async function autoDownloadIds(ids, path) {
   if (modal?.classList.contains('open')) modal.querySelector('.modal-f')?.before(document.getElementById('taskBanner'));
   startTaskWatch();
   await loadStatus();
+}
+
+/* ===== 定妆照模块（极简新手版）+ 角色库 ===== */
+const CHARACTER_TEMPLATE_DEFAULT = '以参考图中的人物为准，生成一张八角度人脸定妆表：同一人物、同一张脸，八个格子分别是正面、左45度、右45度、左侧面、右侧面、微微抬头、微微低头、正面微笑。保持脸型、五官、发型、发色、体型与参考图完全一致，不美颜、不年轻化、不换脸、不改变年龄。纯白背景，均匀柔和的影棚光，头部与肩部入镜，八格整齐排列成两行四列，格与格之间留白边，不要文字、不要水印。';
+let characterState = { origPath: '', origUrl: '', sheetPath: '', sheetUrl: '', seed: -1 };
+let characterLibrary = [];
+async function loadCharacterLibrary() {
+  try {
+    const res = await apiJson('/api/characters');
+    characterLibrary = res.characters || [];
+  } catch (e) { characterLibrary = []; }
+  renderCharacterLibrary();
+  renderCharacterSelects();
+}
+function renderCharacterLibrary() {
+  const box = document.getElementById('characterLibraryList');
+  if (!box) return;
+  box.innerHTML = characterLibrary.length ? characterLibrary.map(c => `
+    <div style="display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:9px;padding:7px 10px;">
+      ${c.sheet_url ? `<img src="${esc(c.sheet_url)}" style="width:52px;height:52px;object-fit:cover;border-radius:7px;" />` : ''}
+      <span style="flex:1;"><strong>${esc(c.name)}</strong><br/><span class="sub">种子 ${c.seed}</span></span>
+      <button type="button" class="btn btn-sm" onclick="renameCharacter('${c.id}')">重命名</button>
+      <button type="button" class="btn btn-sm" onclick="deleteCharacter('${c.id}')">删除</button>
+    </div>`).join('')
+    : '<div class="sub">还没有保存的角色。上传照片生成定妆照后，起名保存到这里。</div>';
+}
+function renderCharacterSelects() {
+  document.querySelectorAll('.character-sel').forEach(sel => {
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">选角色（自动带定妆图+种子）</option>' +
+      characterLibrary.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+    if (characterLibrary.some(c => c.id === cur)) sel.value = cur;
+  });
+}
+async function onCharacterPhotoPicked(input) {
+  const file = input.files?.[0];
+  if (!file) return;
+  const fd = new FormData();
+  fd.append('file', file);
+  const status = document.getElementById('characterStatus');
+  status.textContent = '上传中...';
+  try {
+    const resp = await fetch('/api/upload', { method: 'POST', body: fd });
+    const d = await resp.json();
+    if (!resp.ok) throw new Error(d.detail || '上传失败');
+    characterState.origPath = d.path; characterState.origUrl = d.url;
+    const img = document.getElementById('characterOrigImg');
+    img.src = d.url; img.classList.remove('hidden');
+    status.textContent = '照片已上传，点「生成定妆照」。建议用正面清晰的照片，效果最好。';
+  } catch (err) { status.textContent = '上传失败：' + err.message; }
+}
+async function generateCharacterSheet() {
+  const status = document.getElementById('characterStatus');
+  if (!characterState.origPath) { status.textContent = '先上传一张人物照片。'; return; }
+  if (!modelReadiness?.ready) {
+    status.innerHTML = '生图模型还没齐。先去模型管家补齐：<button type="button" class="btn btn-sm btn-blue" onclick="openModal(\'modelsModal\')">打开模型管家（弹窗选手动/自动下载）</button>';
+    return;
+  }
+  const template = document.getElementById('characterTemplateInput')?.value.trim() || CHARACTER_TEMPLATE_DEFAULT;
+  const seed = Math.floor(Math.random() * 2000000000);
+  characterState.seed = seed;
+  const saved = { prompt: state.image.prompt, refs: state.image.refs, aspect: state.image.aspect, mp: state.image.mp, submode: state.image.submode };
+  state.image.prompt = template;
+  state.image.refs = [{ path: characterState.origPath, url: characterState.origUrl, name: 'character-orig', sizeMode: 'auto', promptOnly: false }];
+  state.image.aspect = '16:9'; state.image.mp = quickVramGb() >= 20 ? '8mp' : '4mp';
+  state.image.submode = 'standard';
+  state.image.seedLock = seed;
+  const prevTask = task;
+  task = 'image';
+  status.textContent = '正在生成八角度定妆表，进度看下方任务条...';
+  try {
+    await submitGeneration();
+  } finally {
+    task = prevTask;
+    Object.assign(state.image, saved);
+    setTask(prevTask);
+  }
+  // poll for result
+  const timer = setInterval(async () => {
+    try {
+      const st = await apiJson('/api/task');
+      if (st.running) return;
+      clearInterval(timer);
+      const out = st.last_result?.output_path || st.last_result?.path || '';
+      const url = st.last_result?.output_url || st.last_result?.url || '';
+      if (out || url) {
+        characterState.sheetPath = out; characterState.sheetUrl = url;
+        const img = document.getElementById('characterSheetImg');
+        if (url) { img.src = url; img.classList.remove('hidden'); }
+        status.textContent = '定妆表已生成。看看八格是不是同一个人，不像就重新生成；满意就起名保存。';
+        document.getElementById('characterSaveRow')?.classList.remove('hidden');
+      } else if (st.last_error) {
+        status.textContent = '生成失败：' + st.last_error;
+      }
+    } catch (e) { clearInterval(timer); }
+  }, 3000);
+}
+async function saveCharacter() {
+  const name = document.getElementById('characterNameInput')?.value.trim();
+  const status = document.getElementById('characterStatus');
+  if (!name) { status.textContent = '先给角色起个名字。'; return; }
+  try {
+    await apiJson('/api/characters', {
+      method: 'POST',
+      body: JSON.stringify({
+        name, sheet_path: characterState.sheetPath, sheet_url: characterState.sheetUrl,
+        orig_path: characterState.origPath, orig_url: characterState.origUrl, seed: characterState.seed
+      })
+    });
+    status.textContent = `角色「${name}」已保存。去文生/图生/换人/生图模块，在画布上方工具条选角色即可自动带入。`;
+    await loadCharacterLibrary();
+  } catch (err) { status.textContent = '保存失败：' + err.message; }
+}
+async function renameCharacter(id) {
+  const c = characterLibrary.find(x => x.id === id);
+  const name = prompt('角色新名字：', c?.name || '');
+  if (!name?.trim()) return;
+  await apiJson('/api/characters/' + id, { method: 'PATCH', body: JSON.stringify({ name: name.trim() }) });
+  await loadCharacterLibrary();
+}
+async function deleteCharacter(id) {
+  const c = characterLibrary.find(x => x.id === id);
+  if (!confirm(`删除角色「${c?.name || ''}」？定妆图文件保留在 characters 目录，只移除库记录。`)) return;
+  await apiJson('/api/characters/' + id, { method: 'DELETE' });
+  await loadCharacterLibrary();
+}
+function applyCharacterToModule(sel) {
+  const c = characterLibrary.find(x => x.id === sel.value);
+  if (!c) return;
+  const kind = currentKind();
+  const ref = { path: c.sheet_path, url: c.sheet_url, name: c.name + '-定妆表', sizeMode: 'auto', promptOnly: false };
+  if (kind === 'video') {
+    state.video.singlePath = c.sheet_path; state.video.singleUrl = c.sheet_url; state.video.singleName = ref.name;
+    state.video.seedLock = c.seed;
+  } else if (kind === 'image') {
+    state.image.refs = [ref];
+    state.image.seedLock = c.seed;
+  } else if (kind === 'swap') {
+    state.swap.rolePath = c.sheet_path; state.swap.roleUrl = c.sheet_url; state.swap.roleName = ref.name;
+    state.swap.seedLock = c.seed;
+  }
+  const pv = document.getElementById('pvSeed'); if (pv && c.seed >= 0) pv.value = c.seed;
+  const pi = document.getElementById('piSeed'); if (pi && c.seed >= 0) pi.value = c.seed;
+  toast(`已带入角色「${c.name}」定妆图并锁定种子 ${c.seed}。提示词只写动作场景，不要重描长相。`);
+  schedulePreview(true);
 }
 
 async function aiVideoPrompt(btn, opts = {}) {
@@ -10505,7 +10683,7 @@ function buildTaskPayload(forSubmit = false) {
       window_blend: isPro ? document.getElementById('pvWinBlend').value : 'auto',
       window_rope: isPro ? document.getElementById('pvWinRope').value : 'local',
       audio_mode: state.video.audioMode,
-      seed: isPro ? Math.round(numOr(document.getElementById('pvSeed').value, -1)) : -1,
+      seed: isPro ? Math.round(numOr(document.getElementById('pvSeed').value, -1)) : (state.video.seedLock ?? -1),
       out_name: state.video.outName || '',
       batch_count: Number(state.video.batchCount) || 1,
       batch_seed_mode: state.video.batchSeedMode || 'random',
@@ -10560,7 +10738,7 @@ function buildTaskPayload(forSubmit = false) {
     refmods: _normalizeRefmodItems(state.image.refmods),
     steps: isPro ? Math.round(numOr(document.getElementById('piSteps').value, 0)) : 0,
     cfg: isPro ? (Number(document.getElementById('piCfg').value) || 1.0) : 1.0,
-    seed: isPro ? Math.round(numOr(document.getElementById('piSeed').value, -1)) : -1,
+    seed: isPro ? Math.round(numOr(document.getElementById('piSeed').value, -1)) : (state.image.seedLock ?? -1),
     out_name: state.image.outName || '',
     batch_count: Number(state.image.batchCount) || 1,
     batch_seed_mode: state.image.batchSeedMode || 'random',
@@ -11010,6 +11188,7 @@ function confirmPreflightRun() {
 }
 
 async function submitGeneration(skipWarningConfirm = false, queueMode = false) {
+  if (task === 'character') return generateCharacterSheet();
   if (_submittingGen) return;
   if (!modelReadiness?.ready) return toast(modelReadiness?.reasons?.[0] || '正在检查当前模式的模型');
   _submittingGen = true;
@@ -14199,7 +14378,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   bindDropZones();
   setShotsMode('frames', { silent: true });
   await Promise.all([loadStatus(), loadRecipes(), loadPromptBank(), loadGallery()]);
-  renderAllPromptAnchors(); renderCanvasToolbar(); loadAiModelSelects(); applyQuickDefaults(); checkUnfinishedDownloads();
+  renderAllPromptAnchors(); renderCanvasToolbar(); loadAiModelSelects(); applyQuickDefaults(); checkUnfinishedDownloads(); loadCharacterLibrary();
   syncLayoutStickyOffsets();
   startHwWatch();
   if (appStatus?.config?.auto_check_update !== false) {
