@@ -1319,6 +1319,7 @@
     <button class="task-tab active" id="tab-swap" data-i18n-key="tab.swap" title="视频换人" onclick="setTask('swap')">视频换人</button>
     <button class="task-tab" id="tab-video" data-i18n-key="tab.video" title="视频生成" onclick="setTask('video')">视频生成</button>
     <button class="task-tab" id="tab-image" data-i18n-key="tab.image" title="超清生图" onclick="setTask('image')">超清生图</button>
+    <button class="task-tab" id="tab-reference" title="参考库" onclick="setTask('reference')">参考库</button>
     <button class="task-tab" id="tab-character" title="定妆照" onclick="setTask('character')">定妆照</button>
     <button class="task-tab" id="tab-upscale" data-i18n-key="tab.upscale" title="高清超分" onclick="setTask('upscale')">高清超分</button>
   </nav>
@@ -1449,6 +1450,37 @@
         <div class="lbl" style="margin-top:10px;">角色库</div>
         <div id="characterLibraryList" style="display:flex;flex-direction:column;gap:7px;"></div>
         <div class="sub" style="margin-top:6px;">保存后去文生视频/图生视频/视频换人/生图，在画布上方工具条「选角色」自动带入定妆图并锁定种子。</div>
+      </div>
+    </div>
+
+    <!-- ===== BEGINNER: REFERENCE LIBRARY 参考库 ===== -->
+    <div id="b-reference" class="stack hidden">
+      <div class="card">
+        <div class="step-hd"><div class="step-t">参考库（姿势 / 服装 / 发型）</div></div>
+        <div class="sub">本地参考库，图和标签存在 reference-library 文件夹。种子为文字参考，导入自己的图打标签即可。点选后与角色三件套联动，新手不用写词。</div>
+        <div id="refSelectionSummary" style="font-weight:700;margin:8px 0;"></div>
+        <button type="button" class="btn btn-blue" onclick="applyRefTrio()">三件套带入生成（角色+姿势+服装）</button>
+      </div>
+      <div class="card"><div class="lbl">姿势</div><div id="refList_pose" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;"></div></div>
+      <div class="card"><div class="lbl">服装</div><div id="refList_outfit" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;"></div></div>
+      <div class="card"><div class="lbl">发型</div><div id="refList_hair" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;"></div></div>
+      <div class="card">
+        <div class="step-hd"><div class="step-t">导入参考图</div></div>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;">
+          <select id="refImportCategory" style="background:var(--surface);padding:6px 8px;">
+            <option value="pose">姿势</option><option value="outfit">服装</option><option value="hair">发型</option>
+          </select>
+          <input type="text" id="refImportName" placeholder="名称" />
+          <input type="text" id="refImportTags" placeholder="标签，空格分隔" />
+          <input type="text" id="refImportPrompt" placeholder="提示词描述（拼词用）" style="flex:1;" />
+        </div>
+        <div style="border:2px dashed var(--blue,#2563eb);border-radius:12px;padding:22px;text-align:center;cursor:pointer;margin-top:8px;"
+             onclick="document.getElementById('refImportInput').click()"
+             ondragover="event.preventDefault()"
+             ondrop="event.preventDefault();const i=document.getElementById('refImportInput');i.files=event.dataTransfer.files;importRefImage(i)">
+          点击选择或拖拽图片导入（只用自己有权使用的图）
+        </div>
+        <input type="file" id="refImportInput" accept="image/*" class="hidden" onchange="importRefImage(this)" />
       </div>
     </div>
 
@@ -6182,12 +6214,12 @@ function getSwapCtaLabel() {
 function setTask(t) {
   pauseAllStageVideos();
   task = t;
-  ['swap', 'video', 'image', 'upscale', 'character'].forEach(k => {
+  ['swap', 'video', 'image', 'upscale', 'character', 'reference'].forEach(k => {
     document.getElementById('tab-' + k)?.classList.toggle('active', k === t);
     document.getElementById('b-' + k)?.classList.toggle('hidden', k !== t);
     document.getElementById('p-' + k)?.classList.toggle('hidden', k !== t);
   });
-  const ctas = { swap: getSwapCtaLabel(), video: '开始生成有声视频', image: '生成超清大图', upscale: '开始原生高清超分', character: '生成定妆照' };
+  const ctas = { swap: getSwapCtaLabel(), video: '开始生成有声视频', image: '生成超清大图', upscale: '开始原生高清超分', character: '生成定妆照', reference: '三件套带入生成' };
   document.getElementById('bCta').textContent = ctas[t] || '开始生成';
   document.getElementById('pCta').textContent = ctas[t] || '开始生成';
   mountStage();
@@ -9650,7 +9682,7 @@ function renderQuickResRow() {
       row.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px;';
       cta.parentNode.parentNode.insertBefore(row, cta.parentNode);
     }
-    if (task === 'upscale' || task === 'character') { row.classList.add('hidden'); continue; }
+    if (task === 'upscale' || task === 'character' || task === 'reference') { row.classList.add('hidden'); continue; }
     row.classList.remove('hidden');
     const kind = task;
     const presets = kind === 'video' ? QUICK_VIDEO_RES : kind === 'image' ? QUICK_IMAGE_RES : null;
@@ -9724,8 +9756,8 @@ function applyQuickDefaults() {
   renderQuickResRow();
 }
 
-const UI_VERSION = 'UI 2026-12-27.13';
-const MODULE_NAMES = { swap: '视频换人', video: '视频生成', image: '超清生图', upscale: '高清超分', character: '定妆照' };
+const UI_VERSION = 'UI 2026-12-27.14';
+const MODULE_NAMES = { swap: '视频换人', video: '视频生成', image: '超清生图', upscale: '高清超分', character: '定妆照', reference: '参考库' };
 function currentKind() { return task === 'upscale' ? 'image' : task; }
 function renderCanvasToolbar() {
   const badge = document.getElementById('uiVersionBadge');
@@ -9744,8 +9776,12 @@ function renderCanvasToolbar() {
   const aiSel = document.getElementById('canvasAiModelSel');
   if (aiSel) aiSel.dataset.kind = kind;
   const bar = document.getElementById('canvasToolbar');
-  if (bar) bar.classList.toggle('hidden', task === 'upscale' || task === 'character');
-  if (task === 'character') {
+  if (bar) bar.classList.toggle('hidden', task === 'upscale' || task === 'character' || task === 'reference');
+  if (task === 'reference') {
+    document.getElementById('beginnerView')?.classList.remove('hidden');
+    document.getElementById('proView')?.classList.add('hidden');
+    loadRefLibrary();
+  } else if (task === 'character') {
     // 定妆照面板只在新手视图：专业视图下也要能看到上传区
     document.getElementById('beginnerView')?.classList.remove('hidden');
     document.getElementById('proView')?.classList.add('hidden');
@@ -10124,6 +10160,84 @@ function fillBeginnerTemplate(key) {
   toast('已填入' + tpl.name + '，照着改成你自己的内容即可。');
 }
 function openHelp() { openModal('helpModal'); }
+
+/* ===== 参考库（姿势/服装/发型）+ 角色三件套 ===== */
+let refLibrary = [];
+let refSelection = { pose: null, outfit: null, hair: null };
+async function loadRefLibrary() {
+  try {
+    const res = await apiJson('/api/reference-library');
+    refLibrary = res.items || [];
+  } catch (e) { refLibrary = []; }
+  renderRefLibrary();
+}
+function renderRefLibrary() {
+  for (const cat of ['pose', 'outfit', 'hair']) {
+    const box = document.getElementById('refList_' + cat);
+    if (!box) continue;
+    const items = refLibrary.filter(x => x.category === cat);
+    box.innerHTML = items.length ? items.map(x => `
+      <div onclick="selectRef('${cat}','${x.id}')" style="cursor:pointer;border:2px solid ${refSelection[cat]?.id === x.id ? 'var(--blue)' : 'var(--line)'};border-radius:10px;padding:8px;">
+        ${x.url ? `<img src="${esc(x.url)}" style="width:100%;height:110px;object-fit:cover;border-radius:7px;" />` : '<div style="height:110px;display:flex;align-items:center;justify-content:center;background:var(--soft);border-radius:7px;" class="sub">文字参考</div>'}
+        <div style="font-weight:600;margin-top:5px;">${esc(x.name)}</div>
+        <div class="sub">${esc((x.tags || []).join(' · '))}</div>
+        <button type="button" class="btn btn-sm" onclick="event.stopPropagation();deleteRef('${x.id}')">删除</button>
+      </div>`).join('')
+      : '<div class="sub">暂无，导入自己的参考图。</div>';
+  }
+  const sel = document.getElementById('refSelectionSummary');
+  if (sel) sel.textContent = '已选：姿势「' + (refSelection.pose?.name || '未选') + '」服装「' +
+    (refSelection.outfit?.name || '未选') + '」发型「' + (refSelection.hair?.name || '未选') + '」';
+}
+function selectRef(cat, id) {
+  refSelection[cat] = refLibrary.find(x => x.id === id) || null;
+  renderRefLibrary();
+}
+async function deleteRef(id) {
+  if (!confirm('删除这条参考？')) return;
+  await apiJson('/api/reference-library/' + id, { method: 'DELETE' });
+  await loadRefLibrary();
+}
+async function importRefImage(input) {
+  const file = input.files?.[0];
+  if (!file) return;
+  const cat = document.getElementById('refImportCategory').value;
+  const name = document.getElementById('refImportName').value.trim() || file.name.replace(/\.[^.]+$/, '');
+  const tags = document.getElementById('refImportTags').value.split(/[,，\s]+/).filter(Boolean);
+  const prompt = document.getElementById('refImportPrompt').value.trim();
+  const fd = new FormData();
+  fd.append('file', file);
+  const resp = await fetch('/api/upload', { method: 'POST', body: fd });
+  const d = await resp.json();
+  if (!resp.ok) { toast('导入失败：' + (d.detail || '')); return; }
+  await apiJson('/api/reference-library', {
+    method: 'POST',
+    body: JSON.stringify({ category: cat, name, tags, prompt, path: d.path, url: d.url })
+  });
+  toast('已导入参考库：' + name);
+  await loadRefLibrary();
+}
+function applyRefTrio() {
+  // 角色（定妆锁脸）+ 姿势 + 服装 + 发型 三件套拼提示词，新手不写词
+  const parts = [];
+  if (refSelection.pose) parts.push('【动作表情】' + (refSelection.pose.prompt || refSelection.pose.name));
+  if (refSelection.outfit) parts.push('【画面】穿着' + (refSelection.outfit.prompt || refSelection.outfit.name));
+  if (refSelection.hair) parts.push('发型：' + (refSelection.hair.prompt || refSelection.hair.name));
+  if (!parts.length) { toast('先在参考库选姿势/服装/发型。'); return; }
+  const text = parts.join('\n') + '\n保持参考角色脸型五官不变，不要重描长相。';
+  setTask('video');
+  setModulePrompt('video', text);
+  if (refSelection.pose?.path) {
+    state.video.singlePath = refSelection.pose.path;
+    state.video.singleUrl = refSelection.pose.url || '';
+    state.video.singleName = refSelection.pose.name;
+    toast('三件套已拼好，姿势图已作图生首帧参考。再在画布工具条选角色锁脸即可生成。');
+  } else {
+    toast('三件套提示词已拼好。再在画布工具条选角色锁脸即可生成。');
+  }
+  renderAllPromptAnchors();
+  schedulePreview(true);
+}
 
 async function aiVideoPrompt(btn, opts = {}) {
   const btnEl = btn || [...document.querySelectorAll('button[onclick*="aiVideoPrompt"]')].find(b => b.offsetParent !== null) || null;
@@ -11432,6 +11546,7 @@ function confirmPreflightRun() {
 
 async function submitGeneration(skipWarningConfirm = false, queueMode = false) {
   if (task === 'character') return generateCharacterSheet();
+  if (task === 'reference') return applyRefTrio();
   if (_submittingGen) return;
   if (!modelReadiness?.ready) return toast(modelReadiness?.reasons?.[0] || '正在检查当前模式的模型');
   _submittingGen = true;

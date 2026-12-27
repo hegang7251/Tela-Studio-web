@@ -12191,6 +12191,84 @@ def api_characters_stitch(req: StitchReq) -> dict[str, Any]:
     return {"ok": True, "path": str(out), "url": f"/outputs/characters/{out.name}"}
 
 
+# ---- Reference library (姿势/服装/发型) ----
+_REF_CATEGORIES = ("pose", "outfit", "hair")
+_REF_SEED = [
+    {"id": "seed-pose-stand", "category": "pose", "name": "站姿·正面", "tags": ["站姿", "正面"], "prompt": "全身站姿，正面平视，双手自然垂放", "path": "", "url": ""},
+    {"id": "seed-pose-sit", "category": "pose", "name": "坐姿·椅子", "tags": ["坐姿"], "prompt": "坐在椅子上，双腿自然并拢，手放膝上", "path": "", "url": ""},
+    {"id": "seed-pose-walk", "category": "pose", "name": "走路·动态", "tags": ["动态"], "prompt": "自然行走动态，一脚迈出，衣摆微动", "path": "", "url": ""},
+    {"id": "seed-outfit-office", "category": "outfit", "name": "办公室职业装", "tags": ["办公室", "职业装"], "prompt": "白色衬衫配黑色西装裤，干练职业装", "path": "", "url": ""},
+    {"id": "seed-outfit-dress", "category": "outfit", "name": "晚礼服", "tags": ["礼服"], "prompt": "深色修身晚礼服，优雅垂感", "path": "", "url": ""},
+    {"id": "seed-outfit-casual", "category": "outfit", "name": "日常休闲", "tags": ["日常"], "prompt": "纯色圆领上衣配牛仔裤，日常休闲装", "path": "", "url": ""},
+    {"id": "seed-hair-long", "category": "hair", "name": "蓬松披肩直发", "tags": ["长发", "直发"], "prompt": "蓬松披肩直发，不要卷发", "path": "", "url": ""},
+    {"id": "seed-hair-buzz", "category": "hair", "name": "浓黑寸头", "tags": ["短发"], "prompt": "又黑又浓的寸头，鬓角短到耳朵上沿", "path": "", "url": ""},
+    {"id": "seed-hair-ponytail", "category": "hair", "name": "高马尾", "tags": ["马尾"], "prompt": "高马尾，干净利落", "path": "", "url": ""},
+]
+
+
+def _ref_file() -> Path:
+    d = ROOT_DIR / "reference-library"
+    d.mkdir(parents=True, exist_ok=True)
+    return d / "index.json"
+
+
+def _load_refs() -> list[dict[str, Any]]:
+    f = _ref_file()
+    if f.is_file():
+        try:
+            return json.loads(f.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    _ref_file().write_text(json.dumps(_REF_SEED, ensure_ascii=False, indent=2), encoding="utf-8")
+    return list(_REF_SEED)
+
+
+class RefReq(BaseModel):
+    category: str
+    name: str
+    tags: list[str] = []
+    prompt: str = ""
+    path: str = ""
+    url: str = ""
+
+
+@app.get("/api/reference-library")
+def api_ref_list() -> dict[str, Any]:
+    return {"ok": True, "items": _load_refs()}
+
+
+@app.post("/api/reference-library")
+def api_ref_create(req: RefReq) -> dict[str, Any]:
+    import shutil as _sh
+    import uuid as _uuid
+    if req.category not in _REF_CATEGORIES:
+        raise HTTPException(status_code=400, detail="分类必须是 pose/outfit/hair")
+    rid = _uuid.uuid4().hex[:12]
+    path, url = req.path, req.url
+    if path and Path(path).is_file():
+        dest = ROOT_DIR / "reference-library" / req.category
+        dest.mkdir(parents=True, exist_ok=True)
+        target = dest / (rid + Path(path).suffix.lower())
+        try:
+            _sh.copyfile(path, target)
+            path = str(target)
+        except OSError:
+            pass
+    item = {"id": rid, "category": req.category, "name": req.name.strip() or "未命名",
+            "tags": req.tags, "prompt": req.prompt, "path": path, "url": url}
+    items = _load_refs()
+    items.append(item)
+    _ref_file().write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"ok": True, "item": item}
+
+
+@app.delete("/api/reference-library/{rid}")
+def api_ref_delete(rid: str) -> dict[str, Any]:
+    items = [it for it in _load_refs() if it["id"] != rid]
+    _ref_file().write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"ok": True}
+
+
 @app.get("/api/download/unfinished")
 def api_download_unfinished() -> dict[str, Any]:
     cfg = load_config()
