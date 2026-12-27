@@ -2338,15 +2338,20 @@ class TaskManager:
             "progress_text": self.progress_text,
         }
 
-    def start_task(self, task_type: str, title: str, target_fn, *args) -> None:
-        """Exclusive entry point for system maintenance tasks (env_fix / download / quantize / update)."""
-        try:
-            QUEUE_CTRL.acquire_system_task(title)
-        except RuntimeError as exc:
-            raise HTTPException(status_code=409, detail=str(exc)) from exc
+    def start_task(self, task_type: str, title: str, target_fn, *args, parallel_download: bool = False) -> None:
+        """System tasks are exclusive, except downloads: they run in parallel
+        with rendering (network/disk vs GPU) and never block the render queue.
+        Only one download/system task at a time; in-use model files are not
+        overwritten because downloads land via temp dir + verify + move."""
+        if not parallel_download:
+            try:
+                QUEUE_CTRL.acquire_system_task(title)
+            except RuntimeError as exc:
+                raise HTTPException(status_code=409, detail=str(exc)) from exc
         with self.lock:
             if self.running:
-                QUEUE_CTRL.release_system_task()
+                if not parallel_download:
+                    QUEUE_CTRL.release_system_task()
                 raise HTTPException(status_code=409, detail=f"当前正在执行任务：{self.title}，请等待完成或先点击停止。")
         self._begin_task_runtime(task_type, title)
 
@@ -2391,7 +2396,8 @@ class TaskManager:
                         self.progress_text = f"总耗时 {fmt_elapsed(self.elapsed_sec)} · 已中止"
                     else:
                         self.progress_text = f"总耗时 {fmt_elapsed(self.elapsed_sec)}"
-                QUEUE_CTRL.release_system_task()
+                if not parallel_download:
+                    QUEUE_CTRL.release_system_task()
 
         threading.Thread(target=wrapper, daemon=True).start()
 
@@ -12232,6 +12238,7 @@ def api_download_models(req: DownloadReq) -> dict[str, Any]:
         req.model_ids,
         mdir,
         doc.get("gpu_cc", 0),
+        parallel_download=True,
     )
     return {"ok": True, "models_dir": str(mdir), "queued_models": len(req.model_ids)}
 
@@ -12276,6 +12283,7 @@ def api_download_bundle(req: DownloadBundleReq) -> dict[str, Any]:
         missing_ids,
         models_dir,
         gpu_cc,
+        parallel_download=True,
     )
     return {"ok": True, "models_dir": str(models_dir), "precision": prec, "queued_models": len(missing_ids), "model_ids": missing_ids}
 

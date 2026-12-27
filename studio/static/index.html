@@ -1306,6 +1306,7 @@
       <span aria-hidden="true">|</span>
       <button type="button" data-language="en" lang="en" title="English" aria-pressed="false" onclick="I18n.setLanguage('en')">EN</button>
     </div>
+    <span id="dlProgressChip" class="sub hidden" style="font-weight:700;"></span>
     <button type="button" class="btn btn-sm" onclick="openHelp()" title="帮助中心：参考手册与新手模板">帮助</button>
     <button type="button" class="btn btn-sm" onclick="openModal('updateModal')" title="检查更新（四选一）">检查更新</button>
     <button class="gpu-chip" onclick="openModal('modelsModal')">
@@ -9670,7 +9671,7 @@ function applyQuickDefaults() {
   renderQuickResRow();
 }
 
-const UI_VERSION = 'UI 2026-12-27.11';
+const UI_VERSION = 'UI 2026-12-27.12';
 const MODULE_NAMES = { swap: '视频换人', video: '视频生成', image: '超清生图', upscale: '高清超分', character: '定妆照' };
 function currentKind() { return task === 'upscale' ? 'image' : task; }
 function renderCanvasToolbar() {
@@ -9789,14 +9790,19 @@ async function openDownloadChoice(opts) {
   openModal('downloadChoiceModal');
 }
 function manualListText(items) {
-  return items.map((m, i) => {
+  // 干净格式：一行一个文件（文件名 + 存放目录 + 地址），无说明
+  return items.map(m => {
     const u = m.urls || {};
-    return `${i + 1}. ${m.name}（约 ${m.size_gb} GB）\n` +
-      (u.huggingface ? `   HuggingFace 官方（默认）：${u.huggingface}\n` : '') +
-      (u.modelscope ? `   魔搭镜像（国内优先）：${u.modelscope}\n` : '') +
-      (u.hf_mirror ? `   HF-Mirror 镜像（国内优先）：${u.hf_mirror}\n` : '') +
-      `   应存放目录：${m.target_dir}\n   文件名（不能改）：${m.filename}`;
-  }).join('\n\n');
+    const url = u.modelscope || u.hf_mirror || u.huggingface || '';
+    return `${m.filename}\t${m.target_dir}\t${url}`;
+  }).join('\n');
+}
+function manualAddrButtons(m) {
+  const u = m.urls || {};
+  const btn = (label, url) => url
+    ? `<button type="button" class="btn btn-sm" onclick="copyTextFallback('${esc(url)}', this)">复制${label}地址</button>`
+    : `<button type="button" class="btn btn-sm" disabled>无${label}源</button>`;
+  return btn('魔搭（国内优先）', u.modelscope) + ' ' + btn('HF-Mirror（国内优先）', u.hf_mirror) + ' ' + btn('HF 官方', u.huggingface);
 }
 async function chooseDownloadMode(mode) {
   localStorage.setItem('tela_dl_mode', mode);
@@ -9808,18 +9814,12 @@ async function chooseDownloadMode(mode) {
     panel.innerHTML = `<div style="display:flex;gap:6px;align-items:center;"><strong style="flex:1;">手动下载清单</strong>
         <button type="button" class="btn btn-sm btn-blue" onclick="copyTextFallback(manualListText(dlChoiceState.items), this)">一键复制全部清单</button></div>` +
       st.items.map((m, i) => {
-        const u = m.urls || {};
-        const links = [
-          u.huggingface ? `<a href="${esc(u.huggingface)}" target="_blank">HuggingFace 官方（默认）</a>` : '',
-          u.modelscope ? `<a href="${esc(u.modelscope)}" target="_blank">魔搭镜像（国内优先）</a>` : '',
-          u.hf_mirror ? `<a href="${esc(u.hf_mirror)}" target="_blank">HF-Mirror 镜像（国内优先）</a>` : '',
-        ].filter(Boolean).join(' · ');
         return `<div style="border-top:1px dashed var(--line);padding-top:6px;">
-          <div>${i + 1}. ${esc(m.name)}（约 ${m.size_gb} GB）</div>
-          <div class="sub">下载地址：${links}</div>
-          <div class="sub">应存放目录：<code id="dlManualDir${i}">${esc(m.target_dir)}</code>
-            <button type="button" class="btn btn-sm" onclick="copyTextFallback(document.getElementById('dlManualDir${i}').textContent, this)">复制目录</button></div>
-          <div class="sub">文件名（不能改）：<code>${esc(m.filename)}</code></div></div>`;
+          <div>${i + 1}. <code>${esc(m.filename)}</code>（约 ${m.size_gb} GB）</div>
+          <div class="sub">存放目录：<code>${esc(m.target_dir)}</code></div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">${manualAddrButtons(m)}
+            <button type="button" class="btn btn-sm" onclick="copyTextFallback(manualListText([dlChoiceState.items[${i}]]), this)">复制这一行</button></div>
+        </div>`;
       }).join('') +
       '<div class="sub">下好放进对应目录后，回到模型管家重新扫描确认。手动与自动不要同时下同一文件。</div>';
     return;
@@ -14568,6 +14568,19 @@ window.addEventListener('DOMContentLoaded', async () => {
   setShotsMode('frames', { silent: true });
   await Promise.all([loadStatus(), loadRecipes(), loadPromptBank(), loadGallery()]);
   renderAllPromptAnchors(); renderCanvasToolbar(); loadAiModelSelects(); applyQuickDefaults(); checkUnfinishedDownloads(); loadCharacterLibrary();
+  setInterval(async () => {
+    try {
+      const st = await apiJson('/api/task');
+      const chip = document.getElementById('dlProgressChip');
+      if (!chip) return;
+      const items = st.download_items || [];
+      const active = items.filter(x => x.state === 'downloading' || x.state === 'verifying');
+      if (st.running && st.task_type === 'download' && active.length) {
+        chip.textContent = '⬇ 后台下载中：' + active.map(x => x.name || x.id).join('、');
+        chip.classList.remove('hidden');
+      } else chip.classList.add('hidden');
+    } catch (e) {}
+  }, 4000);
   syncLayoutStickyOffsets();
   startHwWatch();
   if (appStatus?.config?.auto_check_update !== false) {
