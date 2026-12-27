@@ -9777,14 +9777,35 @@ function applyImagePreset(k) {
   toast('已套用' + preset.label + '：' + state.image.mp + ' / ' + preset.steps + ' 步' +
     (k === 'quality' && vram > 0 && vram < 16 ? '（12GB 显存已自动降到 2mp 防爆）' : ''));
 }
-async function deleteResultImage(btn, path) {
-  const alsoFile = confirm('同时删除输出目录里保存的文件吗？\n\n确定 = 删除文件并从界面移除\n取消 = 只从界面移除，文件保留在输出目录');
-  if (alsoFile && path) {
-    try { await apiJson('/api/output/delete', { method: 'POST', body: JSON.stringify({ path }) }); }
-    catch (e) { toast('文件删除失败：' + e.message); return; }
+const _deletedResultPaths = new Set();
+function deleteResultImage(btn, path) {
+  let m = document.getElementById('deleteChoiceModal');
+  if (!m) {
+    m = document.createElement('div');
+    m.id = 'deleteChoiceModal'; m.className = 'modal hidden';
+    m.innerHTML = `<div class="modal-card" style="max-width:460px;"><div class="modal-h"><h3>删除这张图片</h3></div>
+      <div style="padding:16px 20px;">
+        <div class="sub" style="margin-bottom:14px;">生成的图片已自动保存在输出目录。请选择删除方式，两种都会从界面移除。</div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-blue" id="delBothBtn">确定（删文件+UI）</button>
+          <button type="button" class="btn" id="delUiBtn">只删除 UI 显示（文件保留）</button>
+        </div>
+      </div></div>`;
+    document.body.appendChild(m);
   }
-  btn.closest('div').parentElement.remove();
-  toast(alsoFile ? '已删除文件并移除。' : '已从界面移除，文件保留在输出目录。');
+  m.classList.remove('hidden');
+  const done = async (alsoFile) => {
+    m.classList.add('hidden');
+    if (alsoFile && path) {
+      try { await apiJson('/api/output/delete', { method: 'POST', body: JSON.stringify({ path }) }); }
+      catch (e) { toast('文件删除失败：' + e.message); return; }
+    }
+    if (path) _deletedResultPaths.add(path);
+    btn.closest('div').parentElement.remove();
+    toast(alsoFile ? '已删除文件并移除界面显示。' : '已只删除 UI 显示，文件保留在输出目录。');
+  };
+  m.querySelector('#delBothBtn').onclick = () => done(true);
+  m.querySelector('#delUiBtn').onclick = () => done(false);
 }
 function useAsRefImage(path, url) {
   state.image.refs = [{ path, url, name: '批量结果参考图', sizeMode: 'auto', promptOnly: false }];
@@ -9889,7 +9910,7 @@ function applyQuickDefaults() {
   renderQuickResRow();
 }
 
-const UI_VERSION = 'UI 2026-12-27.24';
+const UI_VERSION = 'UI 2026-12-27.25';
 const MODULE_NAMES = { swap: '视频换人', video: '视频生成', image: '超清生图', upscale: '高清超分', character: '定妆照', reference: '参考库' };
 function currentKind() { return task === 'upscale' ? 'image' : task; }
 function renderCanvasToolbar() {
@@ -14919,7 +14940,7 @@ window.addEventListener('DOMContentLoaded', async () => {
       const outs = st.last_result?.outputs || st.last_result?.output_urls || [];
       const grid = document.getElementById('imageResultGrid');
       if (grid && Array.isArray(outs) && outs.length > 1) {
-        grid.innerHTML = outs.map((o, i) => {
+        grid.innerHTML = outs.filter(o => !_deletedResultPaths.has(typeof o === 'string' ? o : (o.path || o.output_path || ''))).map((o, i) => {
           const url = typeof o === 'string' ? o : (o.url || o.output_url || '');
           const path = typeof o === 'string' ? o : (o.path || o.output_path || '');
           return `<div><img src="${esc(url)}" style="width:100%;border-radius:9px;" />
