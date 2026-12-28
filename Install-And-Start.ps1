@@ -541,6 +541,32 @@ function Restore-ConfigIfLost {
             try { Get-Content -LiteralPath $live -Raw -Encoding UTF8 | ConvertFrom-Json | Out-Null }
             catch { $lost = $true }
         }
+        # Field-level guard: update/settings must never wipe saved LLM API.
+        if (-not $lost -and $rel -eq "studio_config.json" -and (Test-Path -LiteralPath $bak -PathType Leaf)) {
+            try {
+                $liveCfg = Get-Content -LiteralPath $live -Raw -Encoding UTF8 | ConvertFrom-Json
+                $bakCfg = Get-Content -LiteralPath $bak -Raw -Encoding UTF8 | ConvertFrom-Json
+                $merged = $false
+                foreach ($field in @("llm_api_base", "llm_api_key", "llm_model", "llm_active_profile")) {
+                    $liveVal = [string]$liveCfg.$field
+                    $bakVal = [string]$bakCfg.$field
+                    if (-not $liveVal -and $bakVal) {
+                        $liveCfg | Add-Member -NotePropertyName $field -NotePropertyValue $bakVal -Force
+                        $merged = $true
+                    }
+                }
+                $liveProfiles = @($liveCfg.llm_profiles)
+                $bakProfiles = @($bakCfg.llm_profiles)
+                if (($liveProfiles.Count -eq 0 -or $null -eq $liveCfg.llm_profiles) -and $bakProfiles.Count -gt 0 -and $null -ne $bakCfg.llm_profiles) {
+                    $liveCfg | Add-Member -NotePropertyName "llm_profiles" -NotePropertyValue $bakCfg.llm_profiles -Force
+                    $merged = $true
+                }
+                if ($merged) {
+                    $liveCfg | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $live -Encoding UTF8
+                    Write-Host "检测到大模型 API 配置被清空，已从更新前备份自动恢复。" -ForegroundColor Yellow
+                }
+            } catch {}
+        }
         if ($lost -and (Test-Path -LiteralPath $bak -PathType Leaf)) {
             $parent = Split-Path -Parent $live
             New-Item -ItemType Directory -Force -Path $parent | Out-Null
@@ -907,7 +933,12 @@ function Update-StudioConfig([string]$ModelsDir) {
     if (-not ($cfg.PSObject.Properties.Name -contains "extra_models_dirs")) {
         $cfg | Add-Member -NotePropertyName "extra_models_dirs" -NotePropertyValue @() -Force
     }
-    $cfg | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $configFile -Encoding UTF8
+    # Only rewrite when something actually changed; a PowerShell JSON
+    # round-trip every startup risks mangling saved LLM profiles/keys.
+    $needWrite = ($oldModels -ne $ModelsDir) -or -not (Test-Path -LiteralPath $configFile -PathType Leaf) -or ($cfg.onboarding_done -ne $true)
+    if ($needWrite) {
+        $cfg | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $configFile -Encoding UTF8
+    }
 }
 
 function Resolve-OldInstance {

@@ -9915,7 +9915,7 @@ function applyQuickDefaults() {
   renderQuickResRow();
 }
 
-const UI_VERSION = 'UI 2026-12-27.28';
+const UI_VERSION = 'UI 2026-12-28.29';
 const MODULE_NAMES = { swap: '视频换人', video: '视频生成', image: '超清生图', upscale: '高清超分', character: '定妆照', reference: '参考库' };
 function currentKind() { return task === 'upscale' ? 'image' : task; }
 function renderCanvasToolbar() {
@@ -14467,9 +14467,9 @@ async function addLlmProfile() {
       method: 'POST',
       body: JSON.stringify({
         name: document.getElementById('cfgLlmProfileName').value.trim(),
-        llm_api_base: document.getElementById('cfgLlmBase').value.trim(),
+        ...(document.getElementById('cfgLlmBase').value.trim() ? { llm_api_base: document.getElementById('cfgLlmBase').value.trim() } : {}),
         llm_api_key: document.getElementById('cfgLlmKey').value.trim(),
-        llm_model: document.getElementById('cfgLlmModel').value.trim(),
+        ...(document.getElementById('cfgLlmModel').value.trim() ? { llm_model: document.getElementById('cfgLlmModel').value.trim() } : {}),
         provider: currentLlmProvider().id,
         types: [
           ...(document.getElementById('cfgLlmTypeText').checked ? ['text'] : []),
@@ -14480,7 +14480,7 @@ async function addLlmProfile() {
         activate: true
       })
     });
-    renderLlmProfiles(res); loadAiModelSelects();
+    renderLlmProfiles(res); loadAiModelSelects(); if(appStatus?.config){const pr=(res.profiles||[]).find(x=>x.id===res.active_id); if(pr){appStatus.config.llm_api_base=pr.llm_api_base; appStatus.config.llm_model=pr.llm_model; appStatus.config.has_llm_key=pr.has_key;}}
     document.getElementById('cfgLlmStatus').textContent = '已添加并切换为当前模型，AI 识别/写词立即使用新配置。';
   } catch (err) { document.getElementById('cfgLlmStatus').textContent = '❌ ' + err.message; }
 }
@@ -14585,9 +14585,9 @@ async function saveSettings() {
       text_quant: document.getElementById('cfgTextQuant')?.value || 'auto',
       gpu_limit: Number(document.getElementById('cfgGpuLimit')?.value || 0),
       comfyui_fallback: document.getElementById('cfgComfyFallback')?.checked !== false,
-      llm_api_base: document.getElementById('cfgLlmBase').value.trim(),
+      ...(document.getElementById('cfgLlmBase').value.trim() ? { llm_api_base: document.getElementById('cfgLlmBase').value.trim() } : {}),
       llm_api_key: keyVal || null,
-      llm_model: document.getElementById('cfgLlmModel').value.trim(),
+      ...(document.getElementById('cfgLlmModel').value.trim() ? { llm_model: document.getElementById('cfgLlmModel').value.trim() } : {}),
       llm_auto_analyze: document.getElementById('cfgLlmAuto').checked,
       auto_check_update: document.getElementById('cfgAutoCheckUpdate')?.checked !== false,
       update_mirror: (document.getElementById('cfgUpdateMirror')?.value || '').trim()

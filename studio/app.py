@@ -538,7 +538,11 @@ def load_config() -> dict[str, Any]:
                     if "text_quant" not in saved and saved.get("text_int4"):
                         cfg["text_quant"] = "int4"
             except Exception:
-                pass
+                try:
+                    stamp = time.strftime("%Y%m%d-%H%M%S")
+                    CONFIG_FILE.replace(CONFIG_FILE.with_name(f"studio_config.json.corrupt-{stamp}"))
+                except Exception:
+                    pass
     cfg["user_ui_mode"] = "pro" if str(cfg.get("user_ui_mode") or "").strip().lower() == "pro" else "beginner"
     cfg["gpu_device"] = max(0, _safe_int(cfg.get("gpu_device"), 0))
     cfg["vram_policy"] = _normalize_vram_policy(cfg.get("vram_policy"))
@@ -10686,6 +10690,11 @@ def api_status() -> dict[str, Any]:
     safe_cfg["has_llm_key"] = bool((cfg.get("llm_api_key") or "").strip())
     safe_cfg["llm_api_key"] = ""
     safe_cfg["mcp_lan_token"] = ""
+    if isinstance(safe_cfg.get("llm_profiles"), list):
+        safe_cfg["llm_profiles"] = [
+            {**x, "llm_api_key": ""} if isinstance(x, dict) else x
+            for x in safe_cfg["llm_profiles"]
+        ]
     return {
         "version": STUDIO_VERSION,
         "config": safe_cfg,
@@ -11206,13 +11215,13 @@ def api_save_settings(req: SettingsReq) -> dict[str, Any]:
         cfg["extra_models_dirs"] = norm_extra_dirs
     if req.user_ui_mode in ("beginner", "pro"):
         cfg["user_ui_mode"] = req.user_ui_mode
-    if req.llm_api_base is not None:
+    if req.llm_api_base is not None and req.llm_api_base.strip():
         cfg["llm_api_base"] = req.llm_api_base.strip()
     if req.clear_llm_key:
         cfg["llm_api_key"] = ""
     elif req.llm_api_key is not None and req.llm_api_key.strip():
         cfg["llm_api_key"] = req.llm_api_key.strip()
-    if req.llm_model is not None:
+    if req.llm_model is not None and req.llm_model.strip():
         cfg["llm_model"] = req.llm_model.strip()
     if req.llm_auto_analyze is not None:
         cfg["llm_auto_analyze"] = bool(req.llm_auto_analyze)
@@ -14257,7 +14266,9 @@ def _llm_profiles_public(cfg: dict[str, Any]) -> dict[str, Any]:
 def _llm_activate_profile(cfg: dict[str, Any], profile: dict[str, Any]) -> None:
     cfg["llm_active_profile"] = profile["id"]
     cfg["llm_api_base"] = profile.get("llm_api_base") or ""
-    cfg["llm_api_key"] = profile.get("llm_api_key") or ""
+    # A profile saved without re-typing the key must not wipe the saved key.
+    if (profile.get("llm_api_key") or "").strip():
+        cfg["llm_api_key"] = profile.get("llm_api_key") or ""
     cfg["llm_model"] = profile.get("llm_model") or ""
 
 
@@ -14295,8 +14306,9 @@ def api_llm_profile_save(req: LlmProfileReq) -> dict[str, Any]:
     profile["llm_api_base"] = base
     if req.llm_api_key.strip():
         profile["llm_api_key"] = req.llm_api_key.strip()
-    elif "llm_api_key" not in profile:
-        profile["llm_api_key"] = ""
+    elif not (profile.get("llm_api_key") or "").strip():
+        # Inherit the already-saved key when adding without re-typing it.
+        profile["llm_api_key"] = cfg.get("llm_api_key") or ""
     profile["llm_model"] = model
     profile["provider"] = req.provider.strip()
     profile["types"] = [t for t in req.types if t in ("text", "vision", "image", "video")]
