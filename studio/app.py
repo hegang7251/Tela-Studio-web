@@ -13484,11 +13484,20 @@ def api_gallery_delete(req: DeleteGalleryReq) -> dict[str, Any]:
     return {"ok": True, "deleted": deleted}
 
 
+class OpenFolderReq(BaseModel):
+    kind: str = ""
+
+
 @app.post("/api/open-folder")
-def api_open_folder() -> dict[str, Any]:
+def api_open_folder(req: OpenFolderReq | None = None) -> dict[str, Any]:
+    folders = {"image": "images", "video": "videos", "swap": "swaps",
+               "upscale": "upscales", "character": "characters"}
+    sub = folders.get((req.kind if req else "") or "", "")
+    target = (OUTPUT_DIR / sub) if sub else OUTPUT_DIR
+    target.mkdir(parents=True, exist_ok=True)
     if os.name == "nt":
-        subprocess.Popen(["explorer", str(OUTPUT_DIR)])
-    return {"ok": True, "path": str(OUTPUT_DIR)}
+        subprocess.Popen(["explorer", str(target)])
+    return {"ok": True, "path": str(target)}
 
 
 def _llm_is_local(base_url: str) -> bool:

@@ -3863,7 +3863,7 @@
           <button class="btn btn-sm hidden" id="stSwapLastFrame" onclick="extractLastFrameToVideo()">尾帧 → 续拍首帧</button>
           <button class="btn btn-sm hidden" id="stSwapToUp" onclick="handoffActiveToUpscale()">2× 超分</button>
           <button class="btn btn-sm hidden" id="stSwapReuse" onclick="reuseActiveStageMeta()">复用参数</button>
-          <a class="btn btn-sm btn-blue hidden" id="stSwapDl" download>下载</a>
+          <a class="btn btn-sm btn-blue hidden" id="stSwapDl" download>另存一份</a>
         </div>
       </div>
       <div id="stSwapEmpty" class="empty-stage">
@@ -3943,7 +3943,7 @@
           <button class="btn btn-sm hidden" id="stVidLastFrame" onclick="extractLastFrameToVideo()">尾帧 → 续拍首帧</button>
           <button class="btn btn-sm hidden" id="stVidToUp" onclick="handoffActiveToUpscale()">2× 超分</button>
           <button class="btn btn-sm hidden" id="stVidReuse" onclick="reuseActiveStageMeta()">复用参数</button>
-          <a class="btn btn-sm btn-blue hidden" id="stVidDl" download>下载视频</a>
+          <a class="btn btn-sm btn-blue hidden" id="stVidDl" download>另存一份</a>
         </div>
       </div>
       <div id="stVidEmpty" class="empty-stage">
@@ -3967,7 +3967,7 @@
           <button class="btn btn-sm hidden" id="stImgToVid" onclick="handoffImage('video')">→ 送去生视频</button>
           <button class="btn btn-sm hidden" id="stImgToUp" onclick="handoffActiveToUpscale()">2× 超分</button>
           <button class="btn btn-sm hidden" id="stImgReuse" onclick="reuseActiveStageMeta()">复用参数</button>
-          <a class="btn btn-sm btn-blue hidden" id="stImgDl" download>保存原图</a>
+          <a class="btn btn-sm btn-blue hidden" id="stImgDl" download>另存一份</a>
         </div>
       </div>
       <div id="stImgEmpty" class="empty-stage">
@@ -3989,7 +3989,7 @@
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button class="btn btn-sm hidden" id="stUpReuse" onclick="reuseActiveStageMeta()">复用参数</button>
           <button class="btn btn-sm hidden" id="stUpAgain" onclick="handoffActiveToUpscale()">继续再超分</button>
-          <a class="btn btn-sm btn-blue hidden" id="stUpDl" download>下载成片</a>
+          <a class="btn btn-sm btn-blue hidden" id="stUpDl" download>另存一份</a>
         </div>
       </div>
       <div id="stUpEmpty" class="empty-stage">
@@ -9927,7 +9927,7 @@ function applyQuickDefaults() {
   renderQuickResRow();
 }
 
-const UI_VERSION = 'UI 2026-12-29.31';
+const UI_VERSION = 'UI 2026-12-29.32';
 const MODULE_NAMES = { swap: '视频换人', video: '视频生成', image: '超清生图', upscale: '高清超分', character: '定妆照', reference: '参考库' };
 function currentKind() { return task === 'upscale' ? 'image' : task; }
 function renderCanvasToolbar() {
@@ -13550,8 +13550,10 @@ function syncResetSwap() {
     if (v) { try { v.pause(); v.currentTime = 0; } catch {} }
   });
 }
-async function openOutputFolder() {
-  await apiJson('/api/open-folder', { method: 'POST' }).catch(() => {});
+async function openOutputFolder(kind) {
+  const k = kind || task;
+  const res = await apiJson('/api/open-folder', { method: 'POST', body: JSON.stringify({ kind: k }) }).catch(() => null);
+  if (res?.path) toast('已自动保存到：' + res.path);
 }
 
 function renderGpuOptions(selEl, gpus, activeDev) {
