@@ -13484,6 +13484,24 @@ def api_gallery_delete(req: DeleteGalleryReq) -> dict[str, Any]:
     return {"ok": True, "deleted": deleted}
 
 
+class SharpenReq(BaseModel):
+    path: str
+
+
+@app.post("/api/output/sharpen")
+def api_output_sharpen(req: SharpenReq) -> dict[str, Any]:
+    target = Path(req.path).resolve()
+    if OUTPUT_DIR.resolve() not in target.parents or not target.is_file():
+        raise HTTPException(status_code=404, detail="文件不存在或不在输出目录")
+    if target.suffix.lower() not in (".png", ".jpg", ".jpeg", ".webp", ".bmp"):
+        return {"ok": True, "skipped": True}
+    from PIL import Image, ImageFilter
+    with Image.open(target) as im:
+        out = im.convert("RGB").filter(ImageFilter.UnsharpMask(radius=2, percent=120, threshold=2))
+        out.save(target)
+    return {"ok": True, "path": str(target)}
+
+
 class OpenFolderReq(BaseModel):
     kind: str = ""
 

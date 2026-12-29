@@ -9927,7 +9927,7 @@ function applyQuickDefaults() {
   renderQuickResRow();
 }
 
-const UI_VERSION = 'UI 2026-12-29.32';
+const UI_VERSION = 'UI 2026-12-29.33';
 const MODULE_NAMES = { swap: '视频换人', video: '视频生成', image: '超清生图', upscale: '高清超分', character: '定妆照', reference: '参考库' };
 function currentKind() { return task === 'upscale' ? 'image' : task; }
 function renderCanvasToolbar() {
@@ -12230,6 +12230,9 @@ function startTaskWatch(resume = false) {
               });
               renderShotCards();
             }
+          }
+          if (st.last_result.kind === 'upscale' && sharpenEnabled() && st.last_result.path) {
+            await apiJson('/api/output/sharpen', { method: 'POST', body: JSON.stringify({ path: st.last_result.path }) }).catch(() => {});
           }
           await refreshGallerySafe();
           const found = galleryItems.find(x => (x.rel || x.name) === (st.last_result.rel || st.last_result.name)) || st.last_result;
@@ -15015,6 +15018,41 @@ function injectWorkshopTabs() {
   updateWorkshopTabs();
 }
 document.addEventListener('DOMContentLoaded', injectWorkshopTabs);
+</script>
+<script>
+window._bootAt = Date.now();
+document.addEventListener('DOMContentLoaded', () => {
+  const grid = document.getElementById('imageResultGrid'); if (grid) grid.innerHTML = '';
+  document.querySelectorAll('#galRow').forEach(el => el.innerHTML = '<div class="sub" style="grid-column:1/-1;text-align:center;padding:14px;">本次启动暂无作品，历史文件在输出目录</div>');
+  ['b-upscale','p-upscale'].forEach(id => {
+    const panel = document.getElementById(id); if (!panel || panel.querySelector('.upscale-extra')) return;
+    const div = document.createElement('div'); div.className = 'upscale-extra'; div.style.cssText = 'display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0';
+    div.innerHTML = '<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" class="sharpenToggle" checked> 锐化增强（治头发糊）</label>'
+      + '<button type="button" class="btn btn-sm" onclick="downloadUpscaleCompanions()">一键下载补全超分模型（含 SeedVR2 VAE）</button>';
+    panel.prepend(div);
+  });
+});
+function sharpenEnabled() { const t = document.querySelector('.sharpenToggle'); return !t || t.checked; }
+async function downloadUpscaleCompanions() {
+  await openDownloadChoice({ title: '补全超分模型', modelIds: ['seedvr2_3b_dit','seedvr2_ema_vae','relayvsr_x2_dit','relayvsr_x2_vae'],
+    auto: () => autoDownloadIds(['seedvr2_3b_dit','seedvr2_ema_vae','relayvsr_x2_dit','relayvsr_x2_vae']) });
+}
+function attachMissingDownloadLinks() {
+  const re = /(缺失|缺少|尚未安装|未安装|请先下载)[^<]{0,40}(模型|VAE|配套|底座)|(模型|VAE|配套|底座)[^<]{0,40}(缺失|缺少|未安装)/i;
+  document.querySelectorAll('div,p,span,li,td').forEach(el => {
+    if (el.dataset.dlLink || el.children.length > 3) return;
+    const t = (el.textContent || '').trim();
+    if (t.length < 6 || t.length > 220 || !re.test(t)) return;
+    el.dataset.dlLink = '1';
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn btn-sm btn-blue'; b.textContent = '一键下载补全';
+    b.style.marginLeft = '8px';
+    b.onclick = () => { if (/SeedVR2|超分|RelayVSR/i.test(t)) downloadUpscaleCompanions(); else openModelReadinessDetails(); };
+    el.appendChild(b);
+  });
+}
+new MutationObserver(() => attachMissingDownloadLinks()).observe(document.body, { childList: true, subtree: true });
+document.addEventListener('DOMContentLoaded', attachMissingDownloadLinks);
 </script>
 </body>
 </html>
