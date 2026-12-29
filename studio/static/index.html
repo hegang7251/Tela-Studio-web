@@ -1284,6 +1284,9 @@
   body.ref-wide #beginnerView { grid-template-columns: minmax(0, 1fr) !important; }
   body.ref-wide #begStageHost { display: none !important; }
   #b-reference, #b-character { width: 100%; }
+  html { scrollbar-gutter: stable; }
+  #b-character, #b-upscale, #p-upscale { max-width: 980px; margin: 0 auto; width: 100%; min-height: 560px; }
+  .workshop-tabs { position: sticky; top: 8px; z-index: 5; }
 </style>
 <link rel="stylesheet" href="/static/i18n.css?v=20261215c" />
 <script src="/static/i18n.js?v=20261215c"></script>
@@ -6340,7 +6343,7 @@ function getSwapCtaLabel() {
 }
 
 function setTask(t) {
-  document.body.classList.toggle('ref-wide', t === 'character');
+  document.body.classList.toggle('ref-wide', t === 'character' || t === 'upscale');
   pauseAllStageVideos();
   task = t;
   ['swap', 'video', 'image', 'upscale', 'character', 'reference'].forEach(k => {
@@ -8090,6 +8093,7 @@ function acceptDroppedFile(target, f) {
   if (target === 'comfyJson') return kind === 'json' ? '' : '请拖入工作流配置文件';
   if (target === 'swapVid' || target === 'vidCanvas' || target === 'vidDetectCuts') return kind === 'video' ? '' : '该上传框仅支持视频文件';
   if (target === 'vidAudio') return kind === 'audio' ? '' : '该上传框仅支持音频文件';
+  if (target === 'upscaleInput' && window._upscaleMedia) return kind === window._upscaleMedia ? '' : (window._upscaleMedia === 'image' ? '图片放大仅支持图片文件' : '视频超分仅支持视频文件');
   if (target === 'vidMask' || target === 'upscaleInput' || target === 'vidControl' || target === 'swapControl') return (kind === 'image' || kind === 'video') ? '' : '该上传框仅支持图片或视频文件';
   if (target === 'vidMulti' || target === 'refmodSrc' || target.startsWith('shotRefmod:')) return (kind === 'image' || kind === 'video' || kind === 'audio') ? '' : '请拖入图片或音视频文件';
   return kind === 'image' ? '' : '该上传框仅支持图片文件';
@@ -9923,7 +9927,7 @@ function applyQuickDefaults() {
   renderQuickResRow();
 }
 
-const UI_VERSION = 'UI 2026-12-29.30';
+const UI_VERSION = 'UI 2026-12-29.31';
 const MODULE_NAMES = { swap: '视频换人', video: '视频生成', image: '超清生图', upscale: '高清超分', character: '定妆照', reference: '参考库' };
 function currentKind() { return task === 'upscale' ? 'image' : task; }
 function renderCanvasToolbar() {
@@ -14990,15 +14994,14 @@ function setWorkshop(kind) {
   window._workshopKind = kind;
   if (kind === 'character') { setTask('character'); }
   else { window._upscaleMedia = kind; setTask('upscale');
-    const d = document.querySelector('#bUpDrop div');
-    if (d) d.textContent = kind === 'image' ? '拖入 PNG / JPG 图片放大' : '拖入 MP4 / MOV 视频超分'; }
+    document.querySelectorAll('#bUpDrop div, #pUpDrop div').forEach(d => { if (!d.querySelector('img,video')) d.textContent = kind === 'image' ? '拖入 PNG / JPG 图片放大' : '拖入 MP4 / MOV 视频超分'; }); }
   updateWorkshopTabs();
 }
 function updateWorkshopTabs() {
   document.querySelectorAll('.workshop-tab').forEach(b => b.classList.toggle('on', b.dataset.w === window._workshopKind));
 }
 function injectWorkshopTabs() {
-  ['b-character', 'b-upscale'].forEach(id => {
+  ['b-character', 'b-upscale', 'p-upscale'].forEach(id => {
     const panel = document.getElementById(id);
     if (!panel || panel.querySelector('.workshop-tabs')) return;
     const bar = document.createElement('div'); bar.className = 'workshop-tabs';
