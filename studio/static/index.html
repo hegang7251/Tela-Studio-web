@@ -3823,8 +3823,8 @@
       <input type="text" id="canvasPlainInput" placeholder="大白话：一句话说想要什么" style="flex:1;min-width:160px;background:var(--surface);" />
       <select id="canvasCharacterSel" class="character-sel" style="max-width:190px;background:var(--surface);padding:5px 8px;font-size:12px;" onchange="applyCharacterToModule(this)" title="选已保存角色，自动带定妆图+种子锁定"></select>
       <select id="canvasPromptModeSel" style="background:var(--surface);padding:5px 8px;font-size:12px;" onchange="onCanvasModeChange(this.value)" title="提示词输入方式（每模块独立记住）">
-        <option value="expert">专家模式</option>
         <option value="beginner">新手模式</option>
+        <option value="expert">专家模式</option>
       </select>
       <select id="canvasAiModelSel" class="ai-model-sel" style="max-width:200px;background:var(--surface);padding:5px 8px;font-size:12px;" onchange="onAiModelSelChange(this.value)" title="AI 写词要用的模型（设置→大模型 API 已保存）"></select>
       <button type="button" class="btn btn-sm btn-blue" onclick="aiWriteFromCanvas(this)">AI 写词</button>
@@ -9440,6 +9440,9 @@ const MODULE_BOX_DEFS = {
     ['dialogue', '对白', '对白：角色说：“……”，没台词填“无对话”'],
     ['sound', '声音', '背景音乐/声音：如：轻快钢琴，无人声，只有海浪声'],
     ['subtitle', '字幕与时长', '字幕与时长：如：无字幕，5秒'],
+    ['positive', '正向提示词', '正向提示词：直接写想要的画面/效果，如：电影感，高清，人物清晰'],
+    ['negative', '反向提示词', '反向提示词（不要出现）：如：不要模糊，不要多手指，不要水印文字'],
+    ['require', '生成要求', '生成要求（硬性限制）：如：造型必须和参考图片一致，脸不能变'],
   ],
   i2v: [
     ['action', '动作表情', '动作表情（重点）：画面里的人接下来做什么，如：转头微笑，头发被风吹起'],
@@ -9447,21 +9450,33 @@ const MODULE_BOX_DEFS = {
     ['sound', '声音', '背景音乐/声音：如：轻快钢琴，无人声'],
     ['scene', '画面补充', '画面补充（可留空，参考图已有画面，提示词压短）：只写要变的部分'],
     ['subtitle', '字幕与时长', '字幕与时长：如：无字幕，5秒'],
+    ['positive', '正向提示词', '正向提示词：直接写想要的画面/效果，如：电影感，高清，人物清晰'],
+    ['negative', '反向提示词', '反向提示词（不要出现）：如：不要模糊，不要多手指，不要水印文字'],
+    ['require', '生成要求', '生成要求（硬性限制）：如：造型必须和参考图片一致，脸不能变'],
   ],
   swap: [
     ['person', '人物描述', '人物描述：换成什么样的人，如：40岁短发男人，黑夹克'],
     ['keep', '保留什么', '保留什么：如：保留原动作、背景、服装款式不变'],
     ['change', '改什么', '改什么：如：只换脸和发型，其他不动'],
+    ['positive', '正向提示词', '正向提示词：直接写想要的画面/效果，如：电影感，高清，人物清晰'],
+    ['negative', '反向提示词', '反向提示词（不要出现）：如：不要模糊，不要多手指，不要水印文字'],
+    ['require', '生成要求', '生成要求（硬性限制）：如：造型必须和参考图片一致，脸不能变'],
   ],
   edit: [
     ['change', '改什么', '改什么：如：移除山坡上的风力发电机'],
     ['keep', '保留什么', '保留什么：如：保持天空光线与镜头运动不变'],
+    ['positive', '正向提示词', '正向提示词：直接写想要的画面/效果，如：电影感，高清，人物清晰'],
+    ['negative', '反向提示词', '反向提示词（不要出现）：如：不要模糊，不要多手指，不要水印文字'],
+    ['require', '生成要求', '生成要求（硬性限制）：如：造型必须和参考图片一致，脸不能变'],
   ],
   image: [
     ['scene', '画面', '画面：谁、在哪、穿什么，如：穿红裙子的女孩站在樱花树下'],
     ['style', '风格', '风格：如：写实摄影 / 电影感 / 插画'],
     ['light', '光线', '光线：如：黄昏侧光，柔和'],
     ['comp', '构图', '构图：如：中近景，人物居中，留白'],
+    ['positive', '正向提示词', '正向提示词：直接写想要的画面/效果，如：电影感，高清，人物清晰'],
+    ['negative', '反向提示词', '反向提示词（不要出现）：如：不要模糊，不要多手指，不要水印文字'],
+    ['require', '生成要求', '生成要求（硬性限制）：如：造型必须和参考图片一致，脸不能变'],
   ],
 };
 const ALL_BOX_LABELS = [...new Set(Object.values(MODULE_BOX_DEFS).flat().map(d => d[1]))];
@@ -9488,7 +9503,7 @@ function setModulePrompt(kind, text) {
   else syncSwapField('customPrompt', text);
 }
 function promptModeOf(kind) {
-  return localStorage.getItem('tela_prompt_mode_' + moduleKeyOf(kind)) || 'expert';
+  return localStorage.getItem('tela_prompt_mode_' + moduleKeyOf(kind)) || 'beginner';
 }
 function boxValues(anchorTa, defs) {
   const vals = {};
@@ -9927,7 +9942,7 @@ function applyQuickDefaults() {
   renderQuickResRow();
 }
 
-const UI_VERSION = 'UI 2026-12-29.33';
+const UI_VERSION = 'UI 2026-12-30.34';
 const MODULE_NAMES = { swap: '视频换人', video: '视频生成', image: '超清生图', upscale: '高清超分', character: '定妆照', reference: '参考库' };
 function currentKind() { return task === 'upscale' ? 'image' : task; }
 function renderCanvasToolbar() {
