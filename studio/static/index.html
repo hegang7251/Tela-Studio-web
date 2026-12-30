@@ -1516,6 +1516,14 @@
         </details>
       </div>
       <div class="card">
+        <div class="step-hd"><div class="step-t"><span class="step-n">2b</span>手动拼接定妆照（已有 8 张角度图）</div></div>
+        <div class="sub" style="margin-bottom:8px;">选 8 张角度图（正面、左45、右45、左侧面、右侧面、微笑、严肃、全身，按此顺序），拼成两行四列定妆表。拼接失败会报错，不保存。</div>
+        <input type="file" id="manualStitchInput" accept="image/*,.jpg,.jpeg,.png,.webp,.bmp" multiple onchange="onManualStitchPicked(this)" />
+        <div id="manualStitchPreview" style="display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:8px;"></div>
+        <button type="button" class="btn btn-blue" style="padding:10px 22px;font-size:15px;margin-top:8px;" onclick="stitchManualCharacter()">拼接成定妆表</button>
+        <div id="manualStitchStatus" style="margin-top:8px;font-weight:600;"></div>
+      </div>
+      <div class="card">
         <div class="step-hd"><div class="step-t"><span class="step-n">3</span>起名保存为角色</div></div>
         <div id="characterSaveRow" class="hidden" style="display:flex;gap:7px;">
           <input type="text" id="characterNameInput" placeholder="角色名字，如：小明" style="flex:1;" />
@@ -9942,7 +9950,7 @@ function applyQuickDefaults() {
   renderQuickResRow();
 }
 
-const UI_VERSION = 'UI 2026-12-30.34';
+const UI_VERSION = 'UI 2026-12-30.35';
 const MODULE_NAMES = { swap: '视频换人', video: '视频生成', image: '超清生图', upscale: '高清超分', character: '定妆照', reference: '参考库' };
 function currentKind() { return task === 'upscale' ? 'image' : task; }
 function renderCanvasToolbar() {
@@ -10242,6 +10250,41 @@ async function generateCharacterSheet() {
     task = prevTask;
     Object.assign(state.image, saved);
     setTask(prevTask);
+  }
+}
+
+let manualStitchFiles = [];
+function onManualStitchPicked(input) {
+  manualStitchFiles = Array.from(input.files || []);
+  const pv = document.getElementById('manualStitchPreview');
+  pv.innerHTML = manualStitchFiles.map(f => `<img src="${URL.createObjectURL(f)}" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;" />`).join('');
+  document.getElementById('manualStitchStatus').textContent = `已选 ${manualStitchFiles.length} 张（需要正好 8 张）`;
+}
+async function stitchManualCharacter() {
+  const status = document.getElementById('manualStitchStatus');
+  if (manualStitchFiles.length !== 8) { status.textContent = `拼接失败：需要正好 8 张角度图，现在选了 ${manualStitchFiles.length} 张。未保存。`; return; }
+  try {
+    status.textContent = '上传并拼接中...';
+    const paths = [];
+    for (const f of manualStitchFiles) {
+      const fd = new FormData(); fd.append('file', f);
+      const resp = await fetch('/api/upload', { method: 'POST', body: fd });
+      const d = await resp.json();
+      if (!resp.ok || !d.path) throw new Error(d.detail || ('上传失败：' + f.name));
+      paths.push(d.path);
+    }
+    const stitched = await apiJson('/api/characters/stitch', { method: 'POST', body: JSON.stringify({ paths }) });
+    if (!stitched.path) throw new Error('拼接接口未返回定妆表');
+    characterState.sheetPath = stitched.path; characterState.sheetUrl = stitched.url;
+    if (!characterState.origPath) { characterState.origPath = paths[0]; }
+    const img = document.getElementById('characterSheetImg');
+    img.src = stitched.url; img.classList.remove('hidden');
+    document.getElementById('characterSaveRow')?.classList.remove('hidden');
+    status.textContent = '拼接成功，定妆表在上方预览。满意就起名保存为角色。';
+  } catch (err) {
+    characterState.sheetPath = ''; characterState.sheetUrl = '';
+    document.getElementById('characterSaveRow')?.classList.add('hidden');
+    status.textContent = '拼接失败：' + err.message + '。未保存，请检查 8 张图后重试。';
   }
 }
 async function saveCharacter() {
