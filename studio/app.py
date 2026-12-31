@@ -2659,8 +2659,19 @@ def ensure_model_subdirs(models_dir: Path) -> None:
         pass
 
 
+
+def _ensure_model_subdirs() -> None:
+    try:
+        cfg = load_config()
+        base = Path(str(cfg.get("models_dir") or ROOT_DIR / "models"))
+        for sub in ("diffusion_models","text_encoders","vae","loras","upscale_models","refmods","llm"):
+            (base / sub).mkdir(parents=True, exist_ok=True)
+    except Exception:
+        pass
+
 @app.on_event("startup")
 async def _silence_connection_reset() -> None:
+    _ensure_model_subdirs()
     """Ignore harmless WinError 10054 when the browser drops a connection.
 
     On Windows asyncio's proactor logs a full ConnectionResetError traceback
@@ -10647,7 +10658,7 @@ def llm_local_models():
         {"vram": "8GB", "model": "Qwen3-4B GGUF Q4_K_M", "hf": "https://huggingface.co/Qwen/Qwen3-4B-GGUF", "ms": "https://modelscope.cn/models/Qwen/Qwen3-4B-GGUF"},
         {"vram": "12GB", "model": "Qwen3-8B GGUF Q4_K_M", "hf": "https://huggingface.co/Qwen/Qwen3-8B-GGUF", "ms": "https://modelscope.cn/models/Qwen/Qwen3-8B-GGUF"},
         {"vram": "16GB+", "model": "Qwen3-14B GGUF Q4_K_M", "hf": "https://huggingface.co/Qwen/Qwen3-14B-GGUF", "ms": "https://modelscope.cn/models/Qwen/Qwen3-14B-GGUF"}],
-      "note": "GGUF 放 models/llm，用 llama.cpp server 或 LocModel/Ollama 加载后填 OpenAI 兼容地址（如 http://127.0.0.1:8080/v1），每模块大白话 AI 写词即可调用。来源只用 HF/ModelScope 官方 Qwen 仓库。"}
+      "llama_engine": any((ROOT_DIR / "llama.cpp").glob("llama-server*")) or any((base / "llama.cpp").glob("llama-server*")), "note": "GGUF 放 models/llm，用 llama.cpp server 或 LocModel/Ollama 加载后填 OpenAI 兼容地址（如 http://127.0.0.1:8080/v1），每模块大白话 AI 写词即可调用。来源只用 HF/ModelScope 官方 Qwen 仓库。"}
 
 @app.get("/api/status")
 def api_status() -> dict[str, Any]:

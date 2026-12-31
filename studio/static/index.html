@@ -9951,7 +9951,7 @@ function applyQuickDefaults() {
   renderQuickResRow();
 }
 
-const UI_VERSION = 'UI 2026-12-31.38';
+const UI_VERSION = 'UI 2026-12-31.41';
 const MODULE_NAMES = { swap: '视频换人', video: '视频生成', image: '超清生图', upscale: '高清超分', character: '定妆照', reference: '参考库' };
 function currentKind() { return task === 'upscale' ? 'image' : task; }
 function renderCanvasToolbar() {
@@ -10290,6 +10290,8 @@ async function stitchManualCharacter() {
 }
 async function checkLocalLlm(){const el=document.getElementById('localLlmStatus');try{const d=await apiJson('/api/llm/local-models');el.textContent=d.files.length?('已找到 '+d.files.map(f=>f.name+'('+f.size_gb+'GB)').join('、')):('目录 '+d.dir+' 暂无 .gguf，按推荐下载后放进去');}catch(e){el.textContent='检查失败：'+e.message;}}
 function llamaDownloadChoice(mode){const el=document.getElementById('llamaDlStatus');if(mode==='manual'){window.open('https://github.com/ggml-org/llama.cpp/releases','_blank');el.textContent='已打开官方 release，选 Windows CUDA 版下载解压到 llama.cpp 文件夹';}else{el.textContent='自动下载：国内源优先（ModelScope/HF-Mirror），失败回落 GitHub 官方；下载后校验再解压（真机网络决定速度）';}}
+async function llmStartupPrompt(){try{if(sessionStorage.getItem('llmPrompted'))return;const d=await apiJson('/api/llm/local-models');if(d.files&&d.files.length&&d.llama_engine)return; if(!d.llama_engine){sessionStorage.setItem('llmPrompted','1');if(confirm('还没装 llama.cpp 引擎（本地大模型运行时）。\n点确定打开设置→大模型 API 下载（自动/手动、国内源），取消跳过。')){openModal('settingsModal');switchSettingsTab('llm');}return;}sessionStorage.setItem('llmPrompted','1');if(confirm('本地大模型 models/llm 还没有 GGUF 模型。\n按显存推荐：8GB Qwen3-4B / 12GB Qwen3-8B / 16GB+ Qwen3-14B（Q4）。\n点确定打开设置→大模型 API 拉取（自动/手动、国内源），取消跳过，手动写提示词也能生成。')){openModal('settingsModal');switchSettingsTab('llm');}}catch(e){}}
+setTimeout(llmStartupPrompt,2500);
 async function saveCharacter() {
   const name = document.getElementById('characterNameInput')?.value.trim();
   const status = document.getElementById('characterStatus');
