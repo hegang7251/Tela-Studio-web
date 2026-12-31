@@ -10634,6 +10634,21 @@ def api_video_detect_cuts(req: DetectCutsReq) -> dict[str, Any]:
     }
 
 
+
+@app.get("/api/llm/local-models")
+def llm_local_models():
+    cfg = load_config()
+    base = Path(str(cfg.get("models_dir") or ROOT_DIR / "models"))
+    llm_dir = base / "llm"
+    llm_dir.mkdir(parents=True, exist_ok=True)
+    files = [{"name": f.name, "path": str(f), "size_gb": round(f.stat().st_size/1e9,2)} for f in sorted(llm_dir.glob("*.gguf"))]
+    return {"ok": True, "dir": str(llm_dir), "files": files,
+      "recommend": [
+        {"vram": "8GB", "model": "Qwen3-4B GGUF Q4_K_M", "hf": "https://huggingface.co/Qwen/Qwen3-4B-GGUF", "ms": "https://modelscope.cn/models/Qwen/Qwen3-4B-GGUF"},
+        {"vram": "12GB", "model": "Qwen3-8B GGUF Q4_K_M", "hf": "https://huggingface.co/Qwen/Qwen3-8B-GGUF", "ms": "https://modelscope.cn/models/Qwen/Qwen3-8B-GGUF"},
+        {"vram": "16GB+", "model": "Qwen3-14B GGUF Q4_K_M", "hf": "https://huggingface.co/Qwen/Qwen3-14B-GGUF", "ms": "https://modelscope.cn/models/Qwen/Qwen3-14B-GGUF"}],
+      "note": "GGUF 放 models/llm，用 llama.cpp server 或 LocModel/Ollama 加载后填 OpenAI 兼容地址（如 http://127.0.0.1:8080/v1），每模块大白话 AI 写词即可调用。来源只用 HF/ModelScope 官方 Qwen 仓库。"}
+
 @app.get("/api/status")
 def api_status() -> dict[str, Any]:
     cfg = load_config()
