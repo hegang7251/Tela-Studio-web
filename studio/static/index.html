@@ -4092,7 +4092,7 @@
           <button type="button" class="btn btn-sm" onclick="scanModelDirectory()">扫描目录</button>
           <button type="button" class="btn btn-sm btn-blue" onclick="applyComfyDir()">关联目录</button>
         </div>
-        <div class="sub" id="mgrDirectoryScanResult" role="status"></div>
+        <div class="sub" id="mgrDirectoryScanResult" role="status"></div><div id="mgrSearchDirs" class="sub" style="border:1px solid var(--line);border-radius:11px;padding:10px 12px;line-height:1.7;">模型查找目录（按顺序）：当前模型目录下 diffusion_models / text_encoders / vae / loras / upscale_models / refmods / llm（GGUF 大模型），再查额外模型目录与 ComfyUI 引用登记。下载来源显示：<b>ModelScope 魔搭</b>（国内优先）/ <b>HuggingFace</b> / HF-Mirror，每文件三地址可复制，无魔搭源置灰不给假地址。</div>
         <div class="pill-row" id="mgrDrivesRow"></div>
       </div>
       <div style="border:1px solid var(--line);border-radius:11px;padding:12px 14px;background:var(--soft);display:flex;flex-direction:column;gap:8px;">
@@ -9951,7 +9951,7 @@ function applyQuickDefaults() {
   renderQuickResRow();
 }
 
-const UI_VERSION = 'UI 2026-12-31.36';
+const UI_VERSION = 'UI 2026-12-31.38';
 const MODULE_NAMES = { swap: '视频换人', video: '视频生成', image: '超清生图', upscale: '高清超分', character: '定妆照', reference: '参考库' };
 function currentKind() { return task === 'upscale' ? 'image' : task; }
 function renderCanvasToolbar() {

@@ -331,7 +331,7 @@ function Read-LineWithTimeout([string]$Prompt, [int]$TimeoutSec = 30) {
 function New-OwnModelsDir {
     $dir = Join-Path $RootDir "models"
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
-    foreach ($sub in @("diffusion_models","text_encoders","vae","loras","upscale_models","refmods")) {
+    foreach ($sub in @("diffusion_models","text_encoders","vae","loras","upscale_models","refmods","llm")) {
         New-Item -ItemType Directory -Force -Path (Join-Path $dir $sub) | Out-Null
     }
     Write-Host "使用 Tela 自己的模型目录：$dir（之后可在模型管家顶部改）" -ForegroundColor Yellow
