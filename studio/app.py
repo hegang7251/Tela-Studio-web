@@ -2663,7 +2663,7 @@ def ensure_model_subdirs(models_dir: Path) -> None:
 def _ensure_model_subdirs() -> None:
     try:
         cfg = load_config()
-        base = Path(str(cfg.get("models_dir") or ROOT_DIR / "models"))
+        base = ROOT_DIR / "models"  # only own program folder, never ComfyUI
         for sub in ("diffusion_models","text_encoders","vae","loras","upscale_models","refmods","llm"):
             (base / sub).mkdir(parents=True, exist_ok=True)
     except Exception:
@@ -10649,7 +10649,7 @@ def api_video_detect_cuts(req: DetectCutsReq) -> dict[str, Any]:
 @app.get("/api/llm/local-models")
 def llm_local_models():
     cfg = load_config()
-    base = Path(str(cfg.get("models_dir") or ROOT_DIR / "models"))
+    base = ROOT_DIR / "models"
     llm_dir = base / "llm"
     llm_dir.mkdir(parents=True, exist_ok=True)
     files = [{"name": f.name, "path": str(f), "size_gb": round(f.stat().st_size/1e9,2)} for f in sorted(llm_dir.glob("*.gguf"))]
